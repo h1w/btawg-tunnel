@@ -435,7 +435,9 @@ func (x *requestPieceCarrier) readLoop() {
 			idx := binary.BigEndian.Uint32(b[1:])
 			off := binary.BigEndian.Uint32(b[5:])
 			reqLen := binary.BigEndian.Uint32(b[9:])
-			if idx >= totalPieces || idx%2 == x.next%2 {
+			// Incoming requests target pieces we advertised. The parity
+			// never changes, unlike next (advanced by the credit writer).
+			if idx >= totalPieces || (idx%2 == 1) != x.ownOdd {
 				x.invalid.Add(1)
 				return
 			}
@@ -585,33 +587,12 @@ func (x *requestPieceCarrier) sendDatagram(p []byte) error {
 		case <-x.done:
 			return net.ErrClosed
 		}
-		idx := uint32(r)
-		begin := uint32(0)
-		maxPayload := x.wireBlockSize() - 2
-		if x.experiment&variedRequestFeature != 0 {
-			x.stateMu.Lock()
-			begin = x.inBegin[idx]
-			if l, ok := x.inLen[idx]; ok {
-				maxPayload = l - 2
-			}
-			delete(x.inBegin, idx)
-			delete(x.inLen, idx)
-			x.stateMu.Unlock()
+		frame, n, err := x.encodePiece(x.pieceFrame[:], r, p)
+		if err != nil {
+			return err
 		}
-		n := min(len(p), maxPayload)
-		continued := n < len(p)
 		x.writeMu.Lock()
-		var b []byte
-		if x.experiment&variedRequestFeature != 0 {
-			reqLen := maxPayload + 2
-			b = make([]byte, 13+reqLen)
-			frameVariedPiece(b, idx, begin, p[:n], continued, reqLen)
-		} else {
-			block := x.wireBlockSize()
-			b = x.pieceFrame[:13+block]
-			framePiece(b, r, p[:n], continued)
-		}
-		err := fullWrite(x.c, b)
+		err = fullWrite(x.c, frame)
 		x.writeMu.Unlock()
 		if err != nil {
 			x.Close()
@@ -620,6 +601,32 @@ func (x *requestPieceCarrier) sendDatagram(p []byte) error {
 		p = p[n:]
 	}
 	return nil
+}
+
+// encodePiece consumes one credit. Only the data writer holds sendMu, so
+// padding and frame assembly don't need to block replacement-credit writes.
+func (x *requestPieceCarrier) encodePiece(dst []byte, r request, p []byte) ([]byte, int, error) {
+	idx := uint32(r)
+	block := x.wireBlockSize()
+	if x.experiment&variedRequestFeature != 0 {
+		x.stateMu.Lock()
+		begin := x.inBegin[idx]
+		length, ok := x.inLen[idx]
+		delete(x.inBegin, idx)
+		delete(x.inLen, idx)
+		x.stateMu.Unlock()
+		if !ok {
+			return nil, 0, fmt.Errorf("piece credit %d has no request length", idx)
+		}
+		n := min(len(p), length-2)
+		b := dst[:13+length]
+		frameVariedPiece(b, idx, begin, p[:n], n < len(p), length)
+		return b, n, nil
+	}
+	n := min(len(p), block-2)
+	b := dst[:13+block]
+	framePiece(b, r, p[:n], n < len(p))
+	return b, n, nil
 }
 
 // SendBatch uses the credits already queued, flushing before waiting for more.
@@ -631,55 +638,53 @@ func (x *requestPieceCarrier) SendBatch(packets [][]byte) error {
 	}
 	x.sendMu.Lock()
 	defer x.sendMu.Unlock()
-	if x.experiment&variedRequestFeature != 0 {
-		for _, p := range packets {
-			if err := x.sendDatagram(p); err != nil {
-				return err
-			}
-		}
+	if len(packets) == 0 {
 		return nil
 	}
-	block := x.wireBlockSize()
-	frameSize := 13 + block
 	const chunk = 32
+	if x.pieceBatch == nil {
+		x.pieceBatch = make([]byte, chunk*(13+x.maxBlockSize()))
+	}
+	p := packets[0]
 	for len(packets) > 0 {
-		if len(packets[0]) > block-2 {
-			if err := x.sendDatagram(packets[0]); err != nil {
-				return err
-			}
-			packets = packets[1:]
-			continue
-		}
-		var credits [chunk]request
+		var credit request
 		select {
-		case credits[0] = <-x.requests:
+		case credit = <-x.requests:
 		case <-x.done:
 			return net.ErrClosed
 		}
-		n := 1
-	collect:
-		for n < min(len(packets), chunk) && len(packets[n]) <= block-2 {
+		used := 0
+	remaining:
+		for i := 1; ; i++ {
+			frame, n, err := x.encodePiece(x.pieceBatch[used:], credit, p)
+			if err != nil {
+				return err
+			}
+			used += len(frame)
+			p = p[n:]
+			if len(p) == 0 {
+				packets = packets[1:]
+				if len(packets) == 0 {
+					break
+				}
+				p = packets[0]
+			}
+			if i == chunk {
+				break
+			}
 			select {
-			case credits[n] = <-x.requests:
-				n++
+			case credit = <-x.requests:
 			default:
-				break collect
+				break remaining
 			}
 		}
 		x.writeMu.Lock()
-		if x.pieceBatch == nil {
-			x.pieceBatch = make([]byte, chunk*frameSize)
-		}
-		for i, p := range packets[:n] {
-			framePiece(x.pieceBatch[i*frameSize:(i+1)*frameSize], credits[i], p, false)
-		}
-		err := fullWrite(x.c, x.pieceBatch[:n*frameSize])
+		err := fullWrite(x.c, x.pieceBatch[:used])
 		x.writeMu.Unlock()
 		if err != nil {
 			x.Close()
 			return err
 		}
-		packets = packets[n:]
 	}
 	return nil
 }

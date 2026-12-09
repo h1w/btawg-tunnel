@@ -494,6 +494,8 @@ func SendKeepalive(t Transport) error {
 	if !ok {
 		return fmt.Errorf("SendKeepalive unsupported for %T", t)
 	}
+	x.writeMu.Lock()
+	defer x.writeMu.Unlock()
 	return fullWrite(x.c, []byte{0, 0, 0, 0})
 }
 

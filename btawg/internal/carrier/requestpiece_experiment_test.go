@@ -211,6 +211,50 @@ func TestRequestPieceVariedRoundTrip(t *testing.T) {
 	}
 }
 
+type pieceWriteRecorder struct {
+	net.Conn
+	writes [][]byte
+}
+
+func (c *pieceWriteRecorder) Write(b []byte) (int, error) {
+	c.writes = append(c.writes, bytes.Clone(b))
+	return len(b), nil
+}
+
+func TestRequestPieceVariedBatchPreservesCreditsAndContinuation(t *testing.T) {
+	c := new(pieceWriteRecorder)
+	x := newRequestPieceCarrier(c, autoVariedRequestFeature|compactRequestFeature, autoVariedRequestFeature|compactRequestFeature)
+	lengths := []int{1536, 1780, 2048}
+	for i, length := range lengths {
+		id := uint32(2*i + 1)
+		x.inBegin[id], x.inLen[id] = uint32(i+1)%uint32(BlockSize+1-length), length
+		x.requests <- request(id)
+	}
+	first := bytes.Repeat([]byte{0xab}, BlockSize-2)
+	second := []byte{1, 2, 3}
+	if err := x.SendBatch([][]byte{first, second}); err != nil {
+		t.Fatal(err)
+	}
+	if len(c.writes) != 1 {
+		t.Fatalf("got %d writes for three ready credits, want 1", len(c.writes))
+	}
+	r := bytes.NewReader(c.writes[0])
+	want := [][]byte{first[:1534], first[1534:], second}
+	for i, payload := range want {
+		msg := readMessage(t, r)
+		index, off := binary.BigEndian.Uint32(msg[1:]), binary.BigEndian.Uint32(msg[5:])
+		gotLen := binary.BigEndian.Uint16(msg[9:])
+		if msg[0] != 7 || index != uint32(2*i+1) || off != uint32(i+1)%uint32(BlockSize+1-lengths[i]) ||
+			len(msg) != 9+lengths[i] || (gotLen&pieceContinuation != 0) != (i == 0) ||
+			int(gotLen&^pieceContinuation) != len(payload) || !bytes.Equal(msg[11:11+len(payload)], payload) {
+			t.Fatalf("piece %d didn't preserve its request or datagram boundary", i)
+		}
+	}
+	if r.Len() != 0 || len(x.inLen) != 0 || len(x.inBegin) != 0 || len(x.requests) != 0 {
+		t.Fatal("credits or frames left over")
+	}
+}
+
 func readMessage(t *testing.T, r io.Reader) []byte {
 	t.Helper()
 	var prefix [4]byte
