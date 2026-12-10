@@ -56,3 +56,24 @@ Source `wan50-quality-utp`, observer `e868b6c`, raw readback fix
 `df18551`, diagnostic `utp-high-flight-df18551-20261210T215907Z`.
 Fixture SHA-256 `b312e2cca8054d798644753d531dc6e1f6ec274911a670d5e249de5d58d65746`.
 Observation JSON SHA-256 `2433697cad83544b380a487e8d8aaf0772e95544562ed919d1bc75bc9a5e0a50`.
+
+## Independent release, offline boundary and model
+
+`wan50-utp-isolated-delivery-lab` commit `55995e4` tests independent
+whole-datagram release through the existing AWG bind in memory. A newer
+record can arrive before an older one without changing the engine's
+authentication and replay checks. The current bind does not pass
+trusted inner flow identity to its carrier. Two independently ordered
+sockets receiving opaque datagrams are not flow isolation by themselves.
+
+The associated deterministic model gives separate ordering domains a
+trusted source label that is **not** available in today's adapter. A
+bounded extra attempt let one modeled seed deliver the complete SHA at
+59.914 Mbps and 200.533 ms p95. Another seed failed the bulk SHA after
+hitting the 2 MB reorder bound despite 200.520 ms interactive p95. A
+capacity contraction also failed the bulk receipt and worsened the
+interactive tail. This is a counterexample to treating independent
+ordering or fast sparse repair alone as a joint fix. It is not a live
+throughput result. Next isolate the first unrepaired bulk gap and
+enforce bounded bulk recovery under shared congestion before promoting
+any policy to a real fixture.
