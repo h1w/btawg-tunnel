@@ -90,3 +90,25 @@ not safely identify intent. The test did not reconstruct genuine parity.
 The next lab step requires explicit local metadata carried with the
 engine-owned outbound element and checked against the live peer and
 generation at admission, without changing bytes on the wire.
+
+Two separate offline components now exercise this boundary. In
+`8189ec5`, exact selected engine code preserves the local tag through
+sealed-batch compaction, clears it on reuse and keeps the original Bind
+API for untagged traffic. This source-check does not certify the full
+patched engine. In `5ff3c00`, the real grouped scheduler admits a
+scoped, one-use tagged record to the sibling of a held lane in memory,
+under shared packet and byte limits, and rejects stale or over-capacity
+admissions. Its lane I/O is a test double. A real parity producer and
+full integration still need verification. The producer cannot know
+the exact sealed length or automatically infer the original's lane.
+
+The newer isolated-release model `ba7766a` did not advance an
+ordered-credit/oldest-gap guard. For loss seed 47031 it avoided the
+receiver reorder overflow, but the third attempt arrived 35.860 ms
+after the fixed packet deadline. The guarded transfer failed SHA on
+both earlier seeds and holdout 47033, with only 1.028, 9.443 and 4.216
+Mbit/s of contiguous bulk progress in the model's measurement window.
+Modeled interactive p95 stayed near 201 ms. This sharpens the repair
+requirement: protecting short traffic and bounding queued data are
+not enough if a doubly lost bulk record cannot be repaired before
+expiry. Do not treat the partial modeled progress as a verified run.

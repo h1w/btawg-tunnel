@@ -40,3 +40,23 @@ Source `wan50-tls-bounded-write-lab`, candidate source `fa16ee1`, guarded
 launcher `7dc9006`, result `tls-bounded-write-pair-47031`. Reviewed
 fixture SHA-256 `7cdd445fb321678ad89ade0d6998201e7ad13d0384545ed824d7469782271b96`.
 Pair-results SHA-256 `4cadf70b515d88b362d70a8fe650bea08bd52491ff681159aa06c71d37098852`.
+
+## Independent TLS release component
+
+`wan50-tls-independent-release-lab` commit `e91035f` holds a bulk TLS
+record before ciphertext reaches its carrier. Two packets from a
+different generic TCP five-tuple travel through a separate authenticated
+TLS stream and arrive in order while the original is held. The proof
+checks byte integrity, distinct enrolled TLS sessions, stale/foreign
+lane rejection and teardown when either lane fails. It uses stock Ext
+or Req framing and packet decoding in memory for all four TLS mode
+selections. It does not exercise the underlying TCP/uTP sockets, real
+TUN or SOCKS, or any WAN impairment.
+
+The current hub owns one TLS session per mode/address entry and the
+client one active TLS session per TUN. A second connection is not an
+independent delivery domain in the current production ownership model.
+The next integration must establish generation-bound grouped ownership
+and independent authenticated streams while retaining the existing
+packet path. The in-memory result does not improve the speed of one
+bulk stream or qualify any matrix row.
