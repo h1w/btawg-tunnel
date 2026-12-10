@@ -212,3 +212,24 @@ separate design constraints. Raw pair SHA-256
 `7ba5183979c39a14e1c57f6766c6a6d9f6a822a722d0f02bacadd084729c2ef9`,
 sealed evidence-list SHA-256
 `9095e7f2c1ad6a7fc9e249126192e4363c8f2b39325d66fe3691d7c6a0fa9f80`.
+
+## Offline same-flow dispatcher witness
+
+`12cdb6f` replaces the second FIFO in the controlled model with one
+stock-sized 256-packet budget including pending and in-flight writes.
+The comparison uses genuine mutually pinned TLS and Ext framing over
+memory lanes. With the first ciphertext write held, fixed affinity
+delivers none of the next packets. The bounded ready-lane variant
+delivers the next two complete IP packets from the **same TCP flow**
+byte-for-byte, then holds the fourth at the local overtaking bound.
+Releasing the held writer delivers the original once. Retiring it
+instead fences the late record and reclaims the budget when its writer
+finishes. Staged race checks pass with no live sockets.
+
+This changes neither the real router nor TCP release semantics yet.
+The existing paired receiver also enforces fixed affinity, so both
+authenticated endpoints would need to opt in to an explicit scoped
+lab mode to allow the eligible complete packet on either lane. Early
+IP delivery is not early in-order TCP application data. A real A/B
+must keep the same queue budget in both arms and demonstrate benefit
+without extra local drops or regressions on mixed flows.

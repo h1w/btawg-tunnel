@@ -105,3 +105,25 @@ data already received before the witness, to replay the existing trace
 before another capture. Stock Piece completion remains unavailable.
 Raw pair-results SHA-256
 `09dfa07da59d4443002be8981975704843379711054d6bd5eb0212d83df8f997`.
+
+## Independent offline interval replay
+
+`e99cca0` reruns the saved metadata without changing either original
+verdict or starting traffic. Seven focused checks cover prior receipt,
+split repair, interval overlap, and complete ACK/readback constraints.
+It found 58 already-covered repeated-ACK candidates and no qualifying
+uncovered range in delay-only. In the combined arm the matched missing
+range was fully repaired 208.703 ms after later data, 315.996 ms after
+the original send. The advancing ACK reached the hub another 100.105 ms
+later. No client TUN bulk data was observed during that gap. A separately
+joined inner range was present on the hub TUN before repair and arrived
+on the client TUN 0.200 ms after it. This is a timing match, not a byte
+mapping through encryption or a Piece completion measurement.
+
+The delay-only receiver's last 1.09 s between samples ran at 35.75 Mbps
+by TCP counters, not a separate SHA receipt. In the window, the outer
+hub sender was reported app-limited in 15/15 delay-only and 14/15
+combined samples while the origin sender had data queued. Changing only
+the controlled origin from CUBIC to BBR is a useful diagnostic for the
+inner ramp. It cannot change a remote Internet origin and would not by
+itself remove the observed outer delivery stall.
