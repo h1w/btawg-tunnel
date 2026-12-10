@@ -34,6 +34,18 @@ in the forward direction. The probe happened before either arm's policy
 switch. Do not assign that delay to one specific socket or to the
 post-readiness pin. The pinned app ping measured a similar readiness RTT.
 
+Both WAN captures were complete over the readiness probe. On client
+lane 1, each arm sent a TCP range three times. RR sent 579 bytes at
++0.761, +682.265 and +1322.261 ms from the inner request. Pin sent 521
+bytes at +0.367, +679.362 and +1319.349 ms. In both arms only the third
+copy appeared in the hub WAN capture, after 100.089 and 100.460 ms of
+transit respectively. The inner request appeared at the hub TUN within
+0.327 ms of that arrival. First socket samples independently reported two
+retransmissions on lane 1, totaling 1,158 and 1,042 bytes respectively.
+That locates a forward retransmission stall, but the outer bytes are
+encrypted and the captures began after attach. They cannot identify
+which ciphertext contained the inner request or which timer fired.
+
 **Do not advance either policy.** Pinning coincided with fewer reported
 reordering events and higher goodput, but worse loaded latency. A
 single seed cannot establish the contribution of the loss pattern or a
