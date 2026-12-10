@@ -104,16 +104,30 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 	}
 }
 
+// One budget for the greeting, optional authentication, and request.
+const negotiationTimeout = 10 * time.Second
+
 func (s *Server) handle(ctx context.Context, c net.Conn) {
 	defer c.Close()
 	stop := context.AfterFunc(ctx, func() { _ = c.Close() })
 	defer stop()
+	deadline := time.Now().Add(negotiationTimeout)
+	if sooner, ok := ctx.Deadline(); ok && sooner.Before(deadline) {
+		deadline = sooner
+	}
+	if ctx.Err() != nil || c.SetDeadline(deadline) != nil {
+		return
+	}
 	if !s.serveGreeting(c) {
 		return
 	}
 	cmd, dst, err := readRequest(c)
 	if err != nil {
 		writeReply(c, replyGeneralFailure)
+		return
+	}
+	// Routing, dial, and the established session keep their existing lifetime.
+	if ctx.Err() != nil || c.SetDeadline(time.Time{}) != nil {
 		return
 	}
 	var observe func(bool, int64, time.Duration, time.Time)
