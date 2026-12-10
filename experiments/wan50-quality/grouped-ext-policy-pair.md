@@ -61,3 +61,39 @@ Exact stock manifest SHA-256
 `8bbd6db36bf17662bae8cff0e66bd25643f2f3e6b3d367152486cf3e1317a81e`.
 Source pair-results SHA-256
 `088116014ac9920b0b5f4aae78788846ddb2ae45352dc415d8a0a8255afbe2e3`.
+
+## Separate round-robin versus bounded-chunk diagnostic
+
+Schema 2 compared round robin against the existing bounded contiguous
+chunk policy (at most eight datagrams or 8 KiB, no fill wait). Both arms
+used the same new lab binary and two attached sockets, with the same
+readiness-before-policy sequence, SOCKS flow, 8-second down window and
+47031/147031 combined profile. This is not a repeat of the previous
+round-robin arm and must not be pooled with it.
+
+| Policy | SHA-verified bytes | Elapsed s | Goodput Mbps | Loaded p95 / max ms | Loaded replies | Ready RTT ms |
+|---|---:|---:|---:|---:|:---:|---:|
+| Round robin | 10,562,028 | 9.067320 | 9.319 | 598 / 734 | 40/40 | 1210.608 |
+| Bounded contiguous chunk | 2,463,496 | 8.748181 | 2.253 | 446 / 647 | 40/40 | 1202.447 |
+
+Both arms had new TX admissions on both sockets at both peers and
+both downlink lanes carried complete datagrams. Observed c2h/h2c drop
+percentages were 1.1636/1.1401 and 1.2689/1.0019. Seed identity is not
+packet loss identity. In the 8-second send window, highest sampled inner
+`rcv_ooopack` was 3,414 vs 387, or **339 vs 165 per verified MiB**.
+Highest sampled origin `reord_seen` was 1,873 vs 282, or 186 vs 120 per
+verified MiB. These are ending sampled cumulative values divided by
+whole receipt bytes, not packet fractions or comparable absolute rates.
+Both WAN captures reported no drops. Round-robin captures dropped
+765 at `ctun`, 6 at `htun`, and 31 at `olan`. Chunk reported no capture
+drops. Do not compare full inner range traces as if both were complete.
+
+**Do not advance chunk**. At the observed reduction in reordering,
+goodput declined by about 76% and loaded p95 remained more than twice
+the 200 ms RTT. This does not resolve a jointly fast and low-tail path.
+
+Source `wan50-grouped-chunk-pair-lab`, `f3d408e`, `grouped-chunk-traced-47031`.
+Reviewed fixture SHA-256
+`da8e1331c1831ee99964d28cf0133f0bb56cc8951e984f3308cd1d7b6a2a77bc`.
+Pair-results SHA-256
+`dcca95902aded5cbc0a4988695c9f56bcad094e2fa89238c27737a45fa724c98`.
