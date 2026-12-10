@@ -43,6 +43,28 @@ overlays are not qualification inputs.
 
 The standalone gate and the earlier qualification record are unchanged.
 
+## The committed AWG Ext/TCP WAN profile is already in the exact matrix
+
+For `awg-ext-tcp`, the matrix's `lab_arm=stock` selects the opt-in
+production WAN profile, not the legacy TCP listener. The runner sets the
+private WAN endpoint on port 16882, client WAN `fq`, and the tuned hub
+receive-buffer initial size before attach. The exact combined-profile
+rows were 2.789 Mbps down / 549 ms loaded p95 and 50.206 Mbps up /
+695 ms loaded p95. The WAN profile is not a missing treatment that
+would explain the current download or latency failure.
+
+The earlier `c533800` pinned stock/WAN A/B broadly supports the WAN
+profile's upload improvement. It shaped before attach as well, but was
+a fixed 64 MiB verified upload instead of an 8-second directional window.
+The stock arm measured 22.629–24.805 Mbps and the WAN arm measured
+38.607–58.927 Mbps over the three matched seeds. Only two WAN runs
+exceeded 50 Mbps. Its inner socket RTT readback cannot stand in for the
+loaded ICMP p95, and there is no corresponding historical download.
+The `wan50-production-soak` pinned A/B summary SHA-256 is
+`787fb966114edc44e5ba043bef64e2203787c93552fca68840c1d209505b7c78`.
+Keep both cohorts. Do not retry the already-exercised setting as an
+untried performance fix or interpret the old upload as a full pass.
+
 ## Exact baseline cohort `native-stock-repeat-8s`
 
 This separate [stock-only cohort](native-stock-repeat-8s.tsv) pairs the

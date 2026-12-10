@@ -37,6 +37,20 @@ The last observed read before the interval was at +20.542 s, at byte
 covered by the whole-stream SHA receipt and are not an independent epoch
 receipt. They do not identify the cause of the inner TCP stall.
 
+The saved client TCP socket series narrows the stall further. Contiguous
+`bytes_received` stayed at 18,872,688 while `rcv_ooopack` rose from 184
+to 1,157 and receive memory rose from 790,528 to 4,969,984 bytes. The
+advertised receive window stayed about 7.24 MB. Ordered outer uTP bytes
+advanced in all 30 sampled loss-epoch intervals. The inner receiver was
+seeing later data behind a byte gap. Neither complete stoppage of data
+supply nor one continuously blocking outer uTP hole explains the whole
+stall. Origin sender snapshots exist only at setup and the cross-endpoint
+packet join was censored. This record cannot place the first missing TCP
+range at origin egress, hub TUN or client TUN, or attest when a repair ran.
+The next stock AWG Ext/uTP run should observe those boundaries and record
+actual uTP retry and ordered release events on one bracketed clock, with
+no change to congestion control, pacing or the 8-second cold profile.
+
 Independent sender/receiver header capture reported zero kernel drops
 but failed its predeclared clock comparison, at about -3.369/-8.053 ms
 against a 1 ms bound. Its end clock reads straddle capture socket stats
@@ -215,4 +229,11 @@ before it accepts one same-scope arm request for original slot 0. No
 SOCKS CONNECT is released until the hub's exact acknowledgment and a
 fresh live-pair check. The mocked Linux race suite ran eight times at
 each of 1, 2 and 4 CPUs. An arm acknowledgment is not coding evidence.
-The barrier and role still need to be joined for a real-carrier run.
+That standalone revision did not join the barrier to the actual roles.
+
+Revision `168287d` joins the hub role to that exact barrier. It starts
+the arm watchdog after the real hub policy ACK and uses the existing
+authenticated pair. The thin app gate passed the staged race tests with
+supplied witnesses. It still needs the real client witness and launcher
+binding. This revision's first full fixture build stopped before source
+compilation because the worker's offline dependency cache was incomplete.
