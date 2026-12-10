@@ -144,3 +144,43 @@ This establishes a mechanism for short bursts under a stalled writer,
 not the source of the earlier run's 35 aggregate drops or the cause of
 its full regression. Attribute drops in a real measured transfer before
 screening a queue-size change.
+
+## Live four-slot drop attribution
+
+The single instrumented `2e2c2e8` run used the exact 470974b witness
+with the queue sizes unchanged, original SOCKS5/TUN/NAT, the same
+8 s down window and the same pre-attach 200 ms RTT / 1% impairment
+and seeds. This was an attribution run, not a simultaneous comparison
+with the prior non-instrumented baseline.
+
+The SHA receipt verified 423,660 bytes in 9.706822 s (**0.349 Mbps**).
+Loaded ping p95/max were **207/209 ms**, 40/40 replies. All original
+sockets stayed stable, the netem queues drained, and other qdisc drops
+were zero. Configured netem loss produced 6/434 and 6/436 drops.
+
+| Lifetime counter | Lane 0 | Lane 1 |
+| --- | ---: | ---: |
+| Admitted and locally written | 41 | 351 |
+| Full-queue drops | 0 | 35 |
+| Max enqueue-to-dequeue time | 0.149 ms | 3.153 ms |
+| Buffered packets after close | 0 | 0 |
+
+Stock router dispatch-full and injection-full counters were both zero.
+The router aggregate rose from 0 to 35 over the same lifetime, and the
+35 lane-1 drops account for all of it. Lane 1 also carried 365,698 of
+the 370,790 hub TCP transmit bytes seen in sampled window deltas. The
+queue dropped 35 of 386 attempted admissions on that lane, about 9.1%.
+The counters cover publication through close, not only the load gate.
+They prove an additional local drop source on this run. They do not
+prove that eliminating these drops will recover bulk goodput or keep
+the latency low once bulk throughput rises. The differing flow/socket
+activity and instrumentation do not support claiming a latency win
+over the earlier 607 ms paired result.
+
+Next compare four versus eight slots in the same instrumented binary
+as a bounded diagnostic, with both flow placement and loaded p95 visible.
+Do not treat this transcript as a qualifying run or change production
+defaults. Raw result SHA-256
+`e48f70ab2b4085d4fa4ff94a8da391373dbd49412a44a5765f67b8b0b9ebdbcb`,
+evidence-list SHA-256
+`f86fc3038189b3443235b013ca47de9db7b851251a69c2af22bd082c66873e9b`.
