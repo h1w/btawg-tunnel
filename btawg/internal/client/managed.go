@@ -79,7 +79,7 @@ func (m *managed) replace(i int, proxy *socks.Server) {
 
 func (m *managed) acceptLoop(s *managedSlot) {
 	for {
-		c, err := s.ln.Accept()
+		c, err := socks.AcceptWithRetry(m.ctx, s.ln)
 		if err != nil {
 			return
 		}

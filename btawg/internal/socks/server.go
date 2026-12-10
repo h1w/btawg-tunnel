@@ -93,7 +93,7 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 	stop := context.AfterFunc(ctx, func() { _ = ln.Close() })
 	defer stop()
 	for {
-		c, err := ln.Accept()
+		c, err := AcceptWithRetry(ctx, ln)
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil
