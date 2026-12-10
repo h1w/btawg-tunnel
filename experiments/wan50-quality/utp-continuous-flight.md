@@ -58,18 +58,51 @@ and close. The run did not independently verify epoch alignment or
 unique-arrival rate. Do not waive that bound after the run. The whole
 SHA receipt and sampled flight do not depend on cross-capture joins.
 
-**Do not advance this configuration.** The necessary high-flight
-condition was not exercised. This run cannot separate ordered delivery
-from repair, and it does not support a fixed-rate or minimum-window
-workaround. The next controller candidate needs a testable high-BDP
-growth/recovery behavior with bounded pacing and a robust reaction to
-persistent congestion. A future paired capture also needs bracketed
-clock anchors to bound scheduling gaps independently of clock drift.
+**Do not advance this high-flight configuration.** The necessary
+high-flight condition was not exercised. This run cannot separate
+ordered delivery from repair, and it does not support a fixed-rate or
+minimum-window workaround. The next controller candidate needs a
+testable high-BDP growth/recovery behavior with bounded pacing and a
+robust reaction to persistent congestion. A future paired capture also
+needs bracketed clock anchors to separate scheduling gaps from drift.
 
 Source `wan50-quality-utp`, observer `e868b6c`, raw readback fix
 `df18551`, diagnostic `utp-high-flight-df18551-20261210T215907Z`.
 Fixture SHA-256 `b312e2cca8054d798644753d531dc6e1f6ec274911a670d5e249de5d58d65746`.
 Observation JSON SHA-256 `2433697cad83544b380a487e8d8aaf0772e95544562ed919d1bc75bc9a5e0a50`.
+
+## First cold AWG Ext/uTP trace
+
+Observer `edda543` added three bounded inner TCP header taps and
+the actual uTP send, accepted DATA and ordered-release events, without
+changing the stock cold path, packet policy or workload. One real
+SOCKS5/TUN/NAT download at 200 ms RTT and 1% per direction, seeds
+47031/147031, verified 1,247,648 bytes in 13.169323 s (**0.758 Mbps**).
+Loaded p95/max were **1,231/1,350 ms**, 40/40 replies, with 202.534 ms
+readiness RTT. Netem drained and no local qdisc or hub engine drops
+were recorded. The fixture SHA-256 is
+`e8fb1b4a6c3bf76483bc5fa929959ecc8181b8966a9c8548d6ee96e1219beaa1`.
+
+**Cross-layer attribution remains censored.** The hub and client TCP
+timestamp anchors each contained a sample exceeding the predeclared
+100 µs bracket cap (200.936 and 171.463 µs). All taps reported zero
+kernel capture drops or missing packet timestamps. Preserve the censor.
+Fix the anchor collection prospectively, rather than weakening the
+bound or using this run to time a specific TCP byte range across layers.
+
+The independent same-monotonic-clock uTP event join did pass. It joined
+1,603 observations and found eight in-window SACK retries, all second
+attempts. The first observed gap released after 207.528 ms. No event
+links one of those retries to an inner TCP range in this record.
+The hub used at least 90% of its transport window in 15 of 16
+heartbeats (median 97.214%). The largest sampled window was 48,194 B,
+and outstanding flight peaked at 48,172 B. That window is under 4%
+of the 1.25 MB useful-flight requirement for 50 Mbps at 200 ms RTT.
+These are sampled transport counters, not a proof of continuous app
+supply or measured bottleneck capacity. They support investigating
+window growth and recovery in addition to ordered release, not turning
+up a fixed minimum window or RTO. Raw `attribution.json` SHA-256 is
+`f19e9c00a40730f0d92abb11b4df31d41585db36960d6d6f72abec8331e3e1ab`.
 
 ## Independent release, offline boundary and model
 
