@@ -104,6 +104,25 @@ admissions. Its lane I/O is a test double. A real parity producer and
 full integration still need verification. The producer cannot know
 the exact sealed length or automatically infer the original's lane.
 
+Two follow-up components remove the local handoff gaps. The exact
+stock `awgrepair` archive overlay in `cf81bca` assigns a one-use tag
+only when an existing encoder-produced parity record is drained into
+its actual TUN read slot. Tagged and plain reads produce identical
+packet bytes. The local claim rechecks the expected peer, recovery
+generation and expiry. Ten focused race repetitions and the stock
+package race suite passed. The admission revision `6d71aec` accepts a
+trusted size ceiling instead of requiring a pre-seal exact size,
+verifies the sealed length, refunds unused reserved capacity, and
+charges the actual bytes atomically under the same queue limits.
+
+The origin token and the group reservation token are distinct. The
+integration must claim the former from the bound local producer, then
+revalidate the live publication and translate into a one-use group
+admission; it cannot use the raw origin token as a reservation. The
+initial held-original fixture knows the original's lane from its
+trusted schedule. Dynamic placement attribution and full protected
+reconstruction have not yet been verified.
+
 The newer isolated-release model `ba7766a` did not advance an
 ordered-credit/oldest-gap guard. For loss seed 47031 it avoided the
 receiver reorder overflow, but the third attempt arrived 35.860 ms
