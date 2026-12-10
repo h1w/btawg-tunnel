@@ -1,0 +1,89 @@
+# WAN quality evidence and offline qualification
+
+**Not qualified.** The exact `de769cf082b5be5c19f4d1a0c6c404a75205870f`
+run used a single real transfer per trial, Linux TUN and an isolated NAT
+origin, with 100 ms delay and 1% loss independently in each direction for
+the combined profile. Impairment was installed before attach. Native AWG
+was direct only in its own reference row. All eight other modes kept SOCKS.
+
+## Observed results
+
+The initial 72-cell matrix had one seed per cell. For the combined profile,
+only the two native AWG rows met both directional thresholds. AWG Ext/TCP
+upload reached 50.206 verified Mbps but had 695 ms loaded ping p95. Four
+uTP uploads had no valid receipt. The two added native seeds verified in
+both directions with the same exact fixture binary and 8-second send window.
+
+| Seed | Native down Mbps / p95 ms / missed | Native up Mbps / p95 ms / missed | Both directions pass |
+|---:|---:|---:|:---:|
+| 47031 | 59.466 / 201 / 0 of 40 | 66.867 / 207 / 1 of 40 | Yes |
+| 47032 | 63.200 / 220 / 2 of 40 | 58.877 / 248 / 0 of 40 | No |
+| 47033 | 54.096 / 238 / 2 of 40 | 53.302 / 288 / 0 of 40 | No |
+
+Origin-only BBR improved download goodput on all three paired AWG Ext/TCP
+8-second seeds. In the 30-second pair it improved 17.854 to 37.572 Mbps and
+reduced loaded p95 from 846 to 690 ms, still below qualification. Hub WAN fq
+alone did not improve goodput in its single screen. In the traced 8-second
+stock case, the slowest fully joined ICMP round trip spent 503.126 ms from
+hub TUN to client TUN and only 0.062 ms in the full origin leg. Matched
+outer TCP data transit stayed near 100 ms one-way. The captures cannot
+divide the excess between hub queue dwell, retransmission and ordered
+carrier delivery. ICMP coverage was 37 of 40, with no WAN capture drops.
+
+- [Exact one-seed matrix](exact-matrix.tsv)
+- [Additional native matched seeds](native-reference-additions.tsv)
+- [Ext/TCP attribution only](ext-tcp-attribution.tsv)
+- [Structured findings and exact source references](findings.json)
+
+## Offline gate
+
+From this directory, run:
+
+```sh
+python3 -m unittest -v
+python3 matrix_qualify.py exact-matrix.tsv native-reference-additions.tsv
+```
+
+The gate consumes combined-profile rows only. For each of the nine modes
+it needs at least three distinct matched seed pairs and no failed pairs.
+Every pair requires a SHA-verified, single-stream transfer of at least
+50 Mbps with loaded ping p95 at most 220 ms in each direction. Missed ping
+counts and percentages remain visible. Missing directions, duplicate
+attempts, mixed fixture digests or revisions, partial receipts and direct
+substitutions cannot qualify. The gate checks receipt metadata emitted by
+the verified runner, not the payload itself. For a raw runner TSV without
+a `fixture_sha256` column, keep its adjacent `matrix-config.json` so the
+gate can read and validate the fixture identity. Do not mix the attribution
+cohorts into a qualification input. Exit 0 means pass, 1 means fail, and
+2 means the input could not be read or interpreted.
+
+## Reproduce the lab run
+
+The lab runner is `bce1d6f82724743cb16bc204a22a090fcde6dcc4`. Its scripts
+are intentionally not vendored here. Use a disposable checkout of that
+commit with its offline Go toolchain and dependency cache. From its
+`experiments/socks-tun-kit` directory, build from the exact production
+archive with no overlays:
+
+```sh
+mkdir -p dist
+python3 build.py --test --production-revision de769cf082b5be5c19f4d1a0c6c404a75205870f dist/exact
+```
+
+With a serial bench slot assigned, set `BENCH_LOCK_DIR` to the existing
+shared lock directory. Run the initial matrix or replay the four native
+reference additions in a separate output directory:
+
+```sh
+unshare -Urn -- dist/exact/matrix.py dist/full-matrix \
+  --lock-dir "$BENCH_LOCK_DIR" --seconds 8 --seed 47031
+unshare -Urn -- dist/exact/matrix.py dist/native-extra \
+  --lock-dir "$BENCH_LOCK_DIR" --mode awg-native --profile both --seconds 8 \
+  --direction down --direction up --seed 47032 --seed 47033 --arm stock
+```
+
+The published evidence is an allowlist of numeric results, statuses,
+receipt digests and logical source labels. Every source manifest listed
+the same Linux amd64 fixture SHA-256 recorded in `findings.json`.
+No raw logs, capture payloads, machine paths, runtime changes or bundles
+are part of this record.

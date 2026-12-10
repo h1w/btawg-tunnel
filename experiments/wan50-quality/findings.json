@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "source_revision": "de769cf082b5be5c19f4d1a0c6c404a75205870f",
+  "fixture_linux_amd64_sha256": "f9100918d81bc9bc7592c8eeaef85e4c33d5013657d25e472f2c9f8243ea2d3d",
+  "reproducible_lab_runner": "bce1d6f82724743cb16bc204a22a090fcde6dcc4",
+  "combined_profile": {
+    "delay_ms_each_way": 100,
+    "loss_pct_each_way": 1,
+    "reverse_seed_offset": 100000,
+    "streams": 1,
+    "native_ingress": "direct",
+    "other_modes_ingress": "socks"
+  },
+  "release_gate": {
+    "min_verified_mbps": 50,
+    "max_loaded_ping_p95_ms": 220,
+    "min_distinct_matched_seed_pairs_per_mode": 3,
+    "qualified": false
+  },
+  "sources": {
+    "full-matrix-results": "a7700e23c59c21990f48bac2f785c105192a9d75",
+    "quality-pilot-awg-ext-tcp-down": "1f815bcffa139d15ad7ed4a3ed63a29115ee46be",
+    "quality-repeat-awg-ext-tcp-down": "1f815bcffa139d15ad7ed4a3ed63a29115ee46be",
+    "quality-30s-awg-ext-tcp-down": "1f815bcffa139d15ad7ed4a3ed63a29115ee46be",
+    "quality-trace-8s-awg-ext-tcp-down": "9a0c78fc6ecdcb31bea6954ed73dd9f02c45ee0b",
+    "quality-native-ref-more-seeds": "9a0c78fc6ecdcb31bea6954ed73dd9f02c45ee0b"
+  },
+  "native_reference": {
+    "seeds": [47031, 47032, 47033],
+    "verified_directions": 6,
+    "directions_meeting_both_thresholds": 3,
+    "matched_seed_pairs_meeting_both_thresholds": 1
+  },
+  "ext_tcp_down_attribution": {
+    "origin_bbr_improved_all_three_8s_pairs": true,
+    "hub_fq_only": "One 8s arm, no goodput improvement, not replicated.",
+    "30s_stock_verified_mbps": 17.854,
+    "30s_origin_bbr_verified_mbps": 37.572,
+    "30s_stock_loaded_ping_p95_ms": 846,
+    "30s_origin_bbr_loaded_ping_p95_ms": 690,
+    "8s_trace": {
+      "complete_icmp_joins": 37,
+      "expected_probes": 40,
+      "wan_capture_socket_drops": 0,
+      "icmp_stage_capture_incomplete": true,
+      "slowest_fully_joined_probe": {
+        "rtt_ms": 603.554,
+        "client_tun_to_hub_tun_ms": 100.365,
+        "hub_origin_round_trip_plus_turnaround_ms": 0.062,
+        "hub_tun_to_client_tun_ms": 503.126
+      },
+      "max_origin_leg_ms_among_37_joined": 0.108,
+      "outer_unique_data_packet_transit_p95_ms": {"h2c": 100.084, "c2h": 100.068},
+      "finding": "The excess localizes between the TUNs, not the origin leg. Boundary traces cannot distinguish hub engine dwell, transport loss recovery and ordered receive stalls per echo."
+    }
+  }
+}
