@@ -70,3 +70,13 @@ and reverse routes are fenced before that write drains. They establish
 neither a kernel TUN write deadline nor any performance improvement.
 The paired client owner, fixture hooks and live measurement remain
 separate work.
+
+Client and fixture revision `b052640` stages two exact private stock
+Ext/TCP connections, both with the existing TLS pins, under one active
+foreground TUN owner. Both directions use the same staged stock flow
+key. Fixture opt-in is explicit and invalid or incomplete pairs have
+no singleton fallback. The offline client and server race suites and
+fixture compilation passed. The fixture has not been run on real
+TCP/TUN. Its first real paired-versus-single run would compare compound
+architectures and must keep the original SOCKS stream, readiness, loss
+profile, application receipt and loaded latency probes unchanged.
