@@ -184,3 +184,31 @@ defaults. Raw result SHA-256
 `e48f70ab2b4085d4fa4ff94a8da391373dbd49412a44a5765f67b8b0b9ebdbcb`,
 evidence-list SHA-256
 `f86fc3038189b3443235b013ca47de9db7b851251a69c2af22bd082c66873e9b`.
+
+## Four versus eight slots in one binary
+
+The single cold down pair at `b949560` used one exact queue-selector
+fixture (`13bd120`, SHA-256
+`5d4cf14dacc43bb33839f6f414e107d802748ead3aa206373d09ff259c824c35`).
+Only the selected hub queue size changed. Client capacity, stock app
+and origin, auth, seed, 8 s send window and pre-attach impairment were
+unchanged. Startup and close independently attested the capacities.
+
+| Slots per hub lane | SHA goodput, Mbps | Loaded p95 / max, ms | Replies | Hub lane-full drops | Max queue age on active lane |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 | 0.387 | 601 / 602 | 39/40 | 23 of 411 | 0.144 ms |
+| 8 | 0.735 | 419 / 570 | 40/40 | 14 of 732 | 0.111 ms |
+
+Both receipts verified, netem drained, TCP identities stayed stable,
+and non-netem qdiscs and other router drop sites reported zero. The
+natural hash selected lane 0 in the four-slot arm and lane 1 in the
+eight-slot arm. The other lane saw no TCP byte activity in the sampled
+window of either arm. Read these as two real measured runs, not a pure
+queue-capacity effect or evidence of independent bulk release. The
+best observed result is still below 1 Mbps and exceeds the latency
+gate. Do not advance queue depth alone. The extra lossy handoff and
+the concentration of a single flow on one ordered connection remain
+separate design constraints. Raw pair SHA-256
+`7ba5183979c39a14e1c57f6766c6a6d9f6a822a722d0f02bacadd084729c2ef9`,
+sealed evidence-list SHA-256
+`9095e7f2c1ad6a7fc9e249126192e4363c8f2b39325d66fe3691d7c6a0fa9f80`.
