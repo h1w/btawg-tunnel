@@ -33,6 +33,7 @@ carrier delivery. ICMP coverage was 37 of 40, with no WAN capture drops.
 - [Exact one-seed matrix](exact-matrix.tsv)
 - [Additional native matched seeds](native-reference-additions.tsv)
 - [Ext/TCP attribution only](ext-tcp-attribution.tsv)
+- [Same-binary Ext/TCP scheduling control](grouped-ext-policy-pair.md)
 - [Structured findings and exact source references](findings.json)
 
 ## Offline gate
