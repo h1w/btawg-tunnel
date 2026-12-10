@@ -154,6 +154,18 @@ test real TCP/uTP, real TUN/SOCKS, automatic coding activation, repeated
 or whole-lane loss, or any speed or p95 target. Require a real-carrier
 fixture and an exercised, matched A/B before making a performance claim.
 
+Revision `823d2b2` in `wan50-awg-parity-proof-review-lab` tightened the
+positive proof and added a negative case. Before releasing the held
+record, the ordinary lane had exactly eight admitted, seven completed
+and seven received records after its authenticated marker. Release of
+only the captured ciphertext produced one additional receiver record
+and the exact original at the post-AWG witness. With the sibling row
+held too, recovery stayed at zero and the original was only delivered
+after release. Separate FIFO markers fence the late-original and replay
+checks. All four Bind and both recovery tests passed five times with
+the race detector. This does not establish automatic coding activation,
+dynamic placement or real-carrier capacity/latency.
+
 Separately, `wan50-awg-codeword-affinity-lab` revision `a745f06` tags
 an original only when the real coder accepts it into a codeword. It
 tags genuine parity from the same word with matching local membership.
