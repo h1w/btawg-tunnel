@@ -71,3 +71,59 @@ SHA-256 values are `1af32ff293a78ff64a979c50fa4d90b6fd672685e174660e5f9f5bffeaef
 `e838c065659e36d98b15f6340e636540f03519bb7979101e4dde7c56d9ea0529`
 (down controls). The sanitized TSV SHA-256 is
 `c583bc1e252d753b7c1ad0a0b1e9bb4053bdabb1893cd57505cd465a5ffa2789`.
+
+## AWG Ext/uTP stock ACK cohorts and paced diagnostics
+
+The [sanitized receipt and packet-rate table](utp-pacing-diagnostics.tsv)
+keeps these distinct, non-qualification cohorts. All use `de769cf`
+production ancestry, seed 47031/147031, an 8-second real SOCKS load
+window and 200 ms RTT / 1% in each direction. Observed DATA and ACK
+packet rates are from the covered stock eight-second interval only.
+Normalized netem offered packets/s divide aggregate offered counters
+by the logged gate-to-transfer-end duration. The counters also include
+postflight drain, so this normalization is not a trace-derived send rate.
+
+- Exact stock observer `64e099f` verified 0.784 Mbit/s at 1,595 ms loaded
+  p95, with 40/40 replies and zero reported trace drops. The covered
+  eight seconds contained 935 sender DATA and 268 incoming ACK-bearing
+  records (116.875 and 33.500 pps). 33/40 cohorts met the next-boundary
+  90% cumulative-ACK gate. The first reached 406/6,562 bytes. Causal
+  replay `e29b490` found 11 nonoverlapping stock-sized timing pairs,
+  the eighth at +5.58–5.60 s. No high-flight timing is inferred.
+- Pacing-option screen `5e25d38` compared off against 120 Mbit/s and
+  changed the stock paced controller's settings as well as scheduling.
+  Download verified 0.774 → 1.884 Mbit/s and p95 2,206 → 915 ms.
+  Upload went from receipt timeout to 14.397 verified Mbit/s and p95
+  1,382 → 1,234 ms. These are not matched deferral results.
+- Same-hash deferred scheduler overlay `26e03f8` with launcher/result
+  `aba4b3f`: both endpoints attested 120 Mbit/s, reviewed executable
+  and defer 0 vs 1. The down pair verified **3.799 → 2.513 Mbit/s** at
+  **585 → 601 ms** loaded p95, with 40/40 replies and no timeouts.
+  Aggregate observed loss was 74/7,127 → 34/3,059 offered packets.
+  Close the diagnostic. No expansion, retry or shipment.
+
+**Next discriminator, not authorized or run.** Exercise one disposable
+AWG Ext/uTP download with an actual, measured high-flight condition.
+Ramp on an isolated calibrated clean path first and measure a separate
+200 ms / 1% loss epoch. This is a feasibility control, not a cold
+eight-second score. Bound all original and repair bytes with a separate
+wire-rate ceiling and cap outstanding flight. For example, on a measured
+100 Mbit/s path, an 80 Mbit/s lab ceiling and 2.0 MB maximum outstanding
+wire flight leave headroom above the 1.25 MB useful-flight requirement.
+These are ceilings, not mandatory rates, a window floor, or a proposed
+production profile. Retain normal loss cuts, RTO, and abort on sustained
+queue growth. Do not continually restore cwnd after losses to force
+qualification.
+
+Compare unique accepted DATA (including buffered out-of-order bytes),
+ordered bytes released by the same receiver, and SHA-verified SOCKS
+bytes under unchanged framing, with synchronized timestamps and actual
+repair events. Require sufficient measured flight and ≥50 Mbit/s of
+unique useful arrival before interpreting the ordering comparison. If
+flight collapses first, the control is the limiting step and the test
+cannot decide release. If arrivals qualify but ordered delivery stalls
+behind repairs with late loaded RTT, prioritize the ordering/recovery
+boundary before tuning scheduling again. If both arrive and release at
+target, the existing ordered wire remains viable for that epoch, not
+validated for cold start or coexistence. Do not implement independent
+release or change the wire in this test.
