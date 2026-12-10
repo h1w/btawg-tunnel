@@ -94,8 +94,10 @@ generation at admission, without changing bytes on the wire.
 Two separate offline components now exercise this boundary. In
 `8189ec5`, exact selected engine code preserves the local tag through
 sealed-batch compaction, clears it on reuse and keeps the original Bind
-API for untagged traffic. This source-check does not certify the full
-patched engine. In `5ff3c00`, the real grouped scheduler admits a
+API for untagged traffic. A separate cached, offline build compiled
+the full patched device package and passed the four tag-carriage
+tests three times under the race detector. They do not prove genuine
+parity reconstruction. In `5ff3c00`, the real grouped scheduler admits a
 scoped, one-use tagged record to the sibling of a held lane in memory,
 under shared packet and byte limits, and rejects stale or over-capacity
 admissions. Its lane I/O is a test double. A real parity producer and

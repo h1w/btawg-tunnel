@@ -58,5 +58,6 @@ client one active TLS session per TUN. A second connection is not an
 independent delivery domain in the current production ownership model.
 The next integration must establish generation-bound grouped ownership
 and independent authenticated streams while retaining the existing
-packet path. The in-memory result does not improve the speed of one
+packet path. The source and ownership integration map is `c97eece` in
+the same lab branch. The in-memory result does not improve the speed of one
 bulk stream or qualify any matrix row.
