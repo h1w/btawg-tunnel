@@ -1,0 +1,48 @@
+# AWG Ext/uTP continuous flight feasibility
+
+One private SOCKS download started at 200 ms RTT without artificial
+loss. At about 20.45 s into the same 36-second send window, two existing
+netem qdiscs gained independent 1% loss (seeds 47031/147031) without
+changing handles or resetting counters. The two changes took 13.66 ms.
+This mixed-condition run is not an 8-second cold score or a matched
+qualification input. The private hub TBF read back at 80 Mbps with a
+180,000 B limit. The largest sampled TBF backlog was 5,796 B.
+Rate readback does not establish physical headroom.
+
+The original receiver verified **21,692,416 bytes at 4.153 Mbps over
+41.790083 s** for the whole mixed run. Readiness RTT was 201.577 ms.
+Loaded ping p95 was **19,162 ms**, max 20,815 ms, 180/180 replies.
+There was no observed carrier replacement or hub reattachment. The
+post-transition counters reported 1.4011% client-to-hub and 0.8649%
+hub-to-client loss. These are aggregate observed percentages, not the
+configured independent per-direction loss rate.
+
+Hub uTP telemetry reported 87 samples on one connection and no telemetry
+drops. None of those samples reached 1,250,000 bytes of in-flight data.
+The maximum anywhere in the run was 632,398 bytes. Around the loss
+transition, congestion window and flight moved from 360,357/358,997 B
+at +20.706 s to 97,588/97,007 B at +21.206 s while the advertised peer
+window was still about 25 MB. Across the 30 samples conservatively
+inside the loss epoch, median/max flight were 20,386/97,007 B. This is
+evidence of insufficient measured flight and a collapsing congestion
+window, not a way to attribute the collapse to particular repair callbacks.
+
+Independent sender/receiver header capture reported zero kernel drops
+but failed its predeclared clock comparison, at about -3.369/-8.053 ms
+against a 1 ms bound. Its end clock reads straddle capture socket stats
+and close. The run did not independently verify epoch alignment or
+unique-arrival rate. Do not waive that bound after the run. The whole
+SHA receipt and sampled flight do not depend on cross-capture joins.
+
+**Do not advance this configuration.** The necessary high-flight
+condition was not exercised. This run cannot separate ordered delivery
+from repair, and it does not support a fixed-rate or minimum-window
+workaround. The next controller candidate needs a testable high-BDP
+growth/recovery behavior with bounded pacing and a robust reaction to
+persistent congestion. A future paired capture also needs bracketed
+clock anchors to bound scheduling gaps independently of clock drift.
+
+Source `wan50-quality-utp`, observer `e868b6c`, raw readback fix
+`df18551`, diagnostic `utp-high-flight-df18551-20261210T215907Z`.
+Fixture SHA-256 `b312e2cca8054d798644753d531dc6e1f6ec274911a670d5e249de5d58d65746`.
+Observation JSON SHA-256 `2433697cad83544b380a487e8d8aaf0772e95544562ed919d1bc75bc9a5e0a50`.
