@@ -244,3 +244,30 @@ with compile-proof manifest SHA-256
 `a68c2f98c6e4903a511a76ae8eea511b30a02ae0ffb59db9499e84a5176bf49a`.
 The manifest reports `runnable: false`. Neither fixture role was
 started and no repair or performance result is implied.
+
+## First live AWG Ext/TCP parity attempt
+
+Launcher `e71da72` used the above exact fixture and a pinned local
+helper, SHA-256 `6616306844ef9fd1425bc5ae8d626b35135b5f42833cf344a11b8e85ba20f87e`.
+It ran two arms serially in fresh private namespaces, with 100 ms / 1%
+each direction installed before attach, seeds 47031/147031, and the same
+original SOCKS5/TUN/NAT download path. The arms start with two real
+protected TCP sockets and switch to the same pinned lane after readiness.
+
+- Stock pin verified 6,116,668 bytes in the original 8-second send
+  window plus drain, at **4.789 Mbps**, loaded p95/max **531/673 ms**,
+  40/40 replies, stable sockets, and drained netem.
+- Parity pin passed the real TUN/NAT readiness probe and both outer pin
+  ACKs, but never opened SOCKS CONNECT. The hub's inner repair-path
+  guard rejected the arm. The local helper subsequently timed out
+  waiting for an arm ACK. There is no parity receipt, throughput or
+  loaded latency to compare. Raw pair-results SHA-256 is
+  `1a612edfcd542f36efbf26787daef2a030eb0689baf1733c72e7c8b91c6695eb`.
+
+The guard also checks the configured profile and live path, so this
+error does not uniquely identify an incomplete handshake. A successful
+outer pin and routed ICMP probe do not themselves prove the independent
+inner recovery handshake is ready. Split the failed predicate before
+retrying. If normal negotiation is merely pending, preserve the cold
+application path and use a bounded, authenticated deferred arm tied to
+the existing generation rather than bypassing readiness or forcing code.
