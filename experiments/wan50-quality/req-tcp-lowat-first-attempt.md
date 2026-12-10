@@ -72,3 +72,36 @@ Reviewed fixture SHA-256
 `ad5e32425df6050a9dbd887242f0e5ae1ee8711e9f822e2048b5f7e949366b6f`.
 Pair-results SHA-256
 `be011ddc7c80da9c9a121bb6401f53363bc663af4a9ae1f4758c5e4e995b8679`.
+
+## Stock delay-only versus combined profile
+
+The passive observer `2a272db` kept the exact stock `de769cf` fixture
+(`f9100918`), one original real SOCKS/TUN/NAT AWG Req/TCP download,
+and the 8-second cold send gate. In both runs, 100 ms delay per
+direction was applied before attach. The second run also had 1% loss
+independently in each direction, seeds 47031/147031. No production
+socket or framing changes were applied.
+
+| WAN profile | Verified bytes | Goodput, Mbps | Loaded p95, ms | Replies |
+| --- | ---: | ---: | ---: | ---: |
+| 200 ms, no added loss | 21,266,504 | 19.852 | 226 | 40/40 |
+| 200 ms, 1% loss each way | 2,244,784 | 1.946 | 556 | 40/40 |
+
+Both SHA receipts verified and both netem queues drained. The original
+attribution verdict remains **unjoinable**. The first delay-only witness
+was a false candidate: a 1,448 B range already arrived 5.308 µs before
+the later segment, despite a repeated cumulative ACK. In the combined
+raw headers the first 1,448 B range appeared on retransmit as
+1,436 + 12 B. Both parts reached the client 208.703 ms after the
+observed later segment. The exact-segment comparison rejected the
+split; this is independent header evidence, not a joined inner TUN
+release or measurement of Piece completion. Neither capture reported
+socket drops, capped records or missing timestamps.
+
+The loss arm was about ten times slower, but even delay-only was below
+50 Mbps. A larger trace budget or a broader receive window alone is not
+an established fix. Use bounded sequence interval coverage, including
+data already received before the witness, to replay the existing trace
+before another capture. Stock Piece completion remains unavailable.
+Raw pair-results SHA-256
+`09dfa07da59d4443002be8981975704843379711054d6bd5eb0212d83df8f997`.
