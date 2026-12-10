@@ -154,6 +154,17 @@ test real TCP/uTP, real TUN/SOCKS, automatic coding activation, repeated
 or whole-lane loss, or any speed or p95 target. Require a real-carrier
 fixture and an exercised, matched A/B before making a performance claim.
 
+Separately, `wan50-awg-codeword-affinity-lab` revision `a745f06` tags
+an original only when the real coder accepts it into a codeword. It
+tags genuine parity from the same word with matching local membership.
+An abandoned partial block can reuse the same wire group number, so
+the lab uses a distinct local word ID without changing the wire.
+Focused race tests and the stock repair package suite passed. This
+proves membership, not lane placement. A future local mapping needs
+to record the scheduler's committed lane assignment separately from
+write completion. Requiring successful write completion would delay
+repair precisely when that lane is blocked.
+
 The newer isolated-release model `ba7766a` did not advance an
 ordered-credit/oldest-gap guard. For loss seed 47031 it avoided the
 receiver reorder overflow, but the third attempt arrived 35.860 ms
