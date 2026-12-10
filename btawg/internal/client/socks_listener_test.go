@@ -2,8 +2,11 @@ package client
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"io"
 	"net"
+	"net/netip"
 	"os"
 	"sync"
 	"syscall"
@@ -11,6 +14,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"bittorrent-tunnel/btawg/internal/config"
 	"bittorrent-tunnel/btawg/internal/socks"
 )
 
@@ -47,6 +51,72 @@ func TestManagedAcceptLoopRecoversFromTemporaryError(t *testing.T) {
 		var reply [2]byte
 		if _, err := io.ReadFull(peer, reply[:]); err != nil || reply != [2]byte{5, 0} {
 			t.Fatalf("managed SOCKS greeting = %x, %v", reply, err)
+		}
+	})
+}
+
+func TestForegroundSOCKSListenerFailureCancelsTunnel(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+		defer cancel()
+		tunnelStarted := make(chan struct{})
+		tunnelStopped := make(chan struct{})
+		c := &Client{
+			cfg: config.ClientConfig{
+				Transport:    config.ModeReqTCP,
+				ServerIP:     "192.0.2.1",
+				ServerPubKey: fmt.Sprintf("%064x", 1),
+			},
+			disc: func(ctx context.Context) ([]netip.AddrPort, error) {
+				close(tunnelStarted)
+				<-ctx.Done()
+				close(tunnelStopped)
+				return nil, ctx.Err()
+			},
+		}
+		ln := &scriptedSOCKSListener{
+			closed: make(chan struct{}),
+			accept: func() (net.Conn, error) {
+				<-tunnelStarted
+				return nil, fmt.Errorf("unexpected listener closure: %w", net.ErrClosed)
+			},
+		}
+		err := c.runWithSOCKS(ctx, ln)
+		if !errors.Is(err, net.ErrClosed) {
+			t.Fatalf("foreground returned %v, want the terminal listener error", err)
+		}
+		if ctx.Err() != nil {
+			t.Fatalf("foreground needed the test watchdog to exit: %v", ctx.Err())
+		}
+		select {
+		case <-tunnelStopped:
+		default:
+			t.Fatal("foreground returned without stopping the tunnel")
+		}
+	})
+}
+
+func TestForegroundSOCKSListenerClosesOnShutdown(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		c := &Client{cfg: config.ClientConfig{Transport: config.ModeWG, ServerIP: "192.0.2.1"}}
+		ln := &scriptedSOCKSListener{closed: make(chan struct{})}
+		ln.accept = func() (net.Conn, error) {
+			<-ln.closed
+			return nil, net.ErrClosed
+		}
+		done := make(chan error, 1)
+		go func() { done <- c.runWithSOCKS(ctx, ln) }()
+		synctest.Wait()
+		cancel()
+		if err := <-done; err != nil {
+			t.Fatalf("foreground returned %v on normal shutdown", err)
+		}
+		select {
+		case <-ln.closed:
+		default:
+			t.Fatal("foreground returned with listener still open")
 		}
 	})
 }

@@ -275,12 +275,6 @@ func (c *Client) OverlayListenTCP(port uint16) (net.Listener, error) {
 // it discovers the hub via DHT and reconnects on failure; in native modes it
 // relies on the direct UDP endpoint configured in the import string.
 func (c *Client) Run(ctx context.Context) error {
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	if c.ip != nil {
-		stop := context.AfterFunc(c.ip.life, cancel)
-		defer stop()
-	}
 	listenIP := c.cfg.SocksListenIP
 	if !listenIP.IsValid() {
 		listenIP = netip.AddrFrom4([4]byte{127, 0, 0, 1})
@@ -289,11 +283,30 @@ func (c *Client) Run(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("socks listen: %w", err)
 	}
+	return c.runWithSOCKS(ctx, ln)
+}
+
+func (c *Client) runWithSOCKS(ctx context.Context, ln net.Listener) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	if c.ip != nil {
+		stop := context.AfterFunc(c.ip.life, cancel)
+		defer stop()
+	}
 	c.socksAddr.Store(ln.Addr().String())
 	local := c.localProxy()
-	go local.Serve(ctx, ln)
-
-	return c.runTunnel(ctx, nil)
+	listenerDone := make(chan error)
+	go func() {
+		err := local.Serve(ctx, ln)
+		cancel()
+		listenerDone <- err
+	}()
+	tunnelErr := c.runTunnel(ctx, nil)
+	cancel()
+	if err := <-listenerDone; err != nil {
+		return fmt.Errorf("socks serve: %w", err)
+	}
+	return tunnelErr
 }
 
 // runTunnel keeps only the selected network path alive; managed clients
