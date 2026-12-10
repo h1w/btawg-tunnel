@@ -237,3 +237,10 @@ authenticated pair. The thin app gate passed the staged race tests with
 supplied witnesses. It still needs the real client witness and launcher
 binding. This revision's first full fixture build stopped before source
 compilation because the worker's offline dependency cache was incomplete.
+The independent build with the populated offline cache then passed the
+staged role and fixture checks. The archived fixture SHA-256 is
+`46d7e7bcb6d501e5568cf42e647e4ed50d3aa30b7dccf8f234438863845e442d`,
+with compile-proof manifest SHA-256
+`a68c2f98c6e4903a511a76ae8eea511b30a02ae0ffb59db9499e84a5176bf49a`.
+The manifest reports `runnable: false`. Neither fixture role was
+started and no repair or performance result is implied.
