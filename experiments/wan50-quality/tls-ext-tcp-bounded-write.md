@@ -90,3 +90,38 @@ per-lane queue telemetry is not included in this binary. A real pair
 can still measure receipt goodput and loaded p95 with authenticated
 readiness and observed socket activity; report unavailable internal
 counters separately and do not infer isolation if one lane is idle.
+
+## First real single-session versus paired TLS run
+
+Launcher `059a23a` used the exact same `b052640` fixture executable
+for hub and client in both arms. Only the paired arm opted in to two
+authenticated sessions. Both arms used the original SOCKS5/TUN/NAT
+download, an 8 s send window and cold netem at 100 ms / 1% in each
+direction before the first outer SYN (seeds `47031` and `147031`).
+The goodput column divides verified payload by measured transfer time,
+including drain. Each arm's own SHA receipt passed.
+
+| Arm | Verified bytes | Goodput, Mbit/s | Ready RTT, ms | Loaded p95 / max, ms | Replies | Hub engine queue drops |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Single session | 4,080,772 | 3.645 | 200.708 | 489 / 600 | 40/40 | 0 |
+| Two sessions | 391,732 | 0.334 | 202.676 | 607 / 646 | 40/40 | 35 |
+
+All original carrier sockets stayed present and unchanged. Both netem
+queues drained. Observed netem drops were 31/2296 and 34/3478 in
+the single arm, and 7/407 and 6/414 in the paired arm, oriented
+client-to-hub and hub-to-client. Non-netem qdisc drop deltas were zero.
+During the paired arm the hub's sampled TCP transmit deltas were
+312,310 and 4,958 bytes. Both lanes were active but the split was
+highly skewed. These encrypted-socket counts do not identify which
+plaintext flowed on each lane and do not prove independent release.
+
+The paired hub has a four-packet TX queue per lane with drop-on-full.
+The aggregate hub counter is consistent with queue pressure, but the
+binary cannot identify the lane, packet or enqueue site for each drop.
+Flow affinity also keeps one bulk flow on one lane. This comparison
+changes architecture and socket count together. It rejects this
+candidate as a performance improvement for the tested row, without
+isolating queue size or proving that flow isolation cannot help.
+There was one seed and one direction, so neither arm qualifies.
+Raw `pair-results.json` SHA-256 was
+`a43563177c9f3232c63c8aa988cef316a0c1a94bb95a7816874c2d2c19e726ed`.

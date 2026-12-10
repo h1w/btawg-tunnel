@@ -172,10 +172,18 @@ tags genuine parity from the same word with matching local membership.
 An abandoned partial block can reuse the same wire group number, so
 the lab uses a distinct local word ID without changing the wire.
 Focused race tests and the stock repair package suite passed. This
-proves membership, not lane placement. A future local mapping needs
-to record the scheduler's committed lane assignment separately from
-write completion. Requiring successful write completion would delay
-repair precisely when that lane is blocked.
+proves membership, not lane placement.
+
+Revision `07443d5` in `wan50-awg-codeword-placement-lab` stages that
+next mapping. It records the final lane at atomic queue admission,
+separately from write start and completion. A held-write test resolved
+a sibling lane while one original's writer was held, a second original
+was still queued and no writes had completed. Expired, conflicting or
+retired assignments cannot provide a hint. Ten focused race runs and
+both staged package race suites passed. This is placement evidence for
+explicitly known members, not evidence that an original reached the
+wire or was lost. Selecting a dynamic repair target still needs an
+independently trusted target mask and joint admission of mixed batches.
 
 The newer isolated-release model `ba7766a` did not advance an
 ordered-credit/oldest-gap guard. For loss seed 47031 it avoided the
@@ -199,5 +207,12 @@ replacing its receive pump. The tested retirement path fences repair
 before detach. The full in-memory role race checks and compile-only
 fixture build passed independently with the pinned local module cache.
 This verifies the splice and build, not a role launch, coding activation,
-or actual recovery through real Ext/TCP sockets. A fixture-local
-arm handoff and guarded runner still need to join before that check.
+or actual recovery through real Ext/TCP sockets.
+
+The separately staged barrier `e93cca7` requires complete TUN/NAT
+readiness, two live authenticated tuples and the existing lane-0 pin
+before it accepts one same-scope arm request for original slot 0. No
+SOCKS CONNECT is released until the hub's exact acknowledgment and a
+fresh live-pair check. The mocked Linux race suite ran eight times at
+each of 1, 2 and 4 CPUs. An arm acknowledgment is not coding evidence.
+The barrier and role still need to be joined for a real-carrier run.
