@@ -125,3 +125,22 @@ isolating queue size or proving that flow isolation cannot help.
 There was one seed and one direction, so neither arm qualifies.
 Raw `pair-results.json` SHA-256 was
 `a43563177c9f3232c63c8aa988cef316a0c1a94bb95a7816874c2d2c19e726ed`.
+
+## Queue drop attribution witness
+
+Staged revision `470974b` preserves the four-slot hub queues and
+separately counts per-lane queue-full drops and the stock dispatch and
+injection drop sites. It emits one generation-scoped aggregate at
+whole-hub close. Queue age stops at dequeue, and write success is
+local, not delivery. This is diagnostic instrumentation only.
+
+The focused race replay blocks a writer with one packet in flight,
+then offers eight more packets from the same flow. The stock engine
+absorbs all eight. The paired four-slot queue writes four and drops
+four. A test-only eight-slot sensitivity absorbs that specific burst.
+Another replay hits both stock router drop sites without recording
+any lane-full drops. The staged package race and fixture tests pass.
+This establishes a mechanism for short bursts under a stalled writer,
+not the source of the earlier run's 35 aggregate drops or the cause of
+its full regression. Attribute drops in a real measured transfer before
+screening a queue-size change.
