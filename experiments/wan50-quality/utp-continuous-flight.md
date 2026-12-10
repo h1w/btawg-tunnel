@@ -187,3 +187,17 @@ Modeled interactive p95 stayed near 201 ms. This sharpens the repair
 requirement: protecting short traffic and bounding queued data are
 not enough if a doubly lost bulk record cannot be repaired before
 expiry. Do not treat the partial modeled progress as a verified run.
+
+## Ext/TCP role assembly, compile-only
+
+`18a6690` in `wan50-awg-parity-integration-lab` stages the guarded
+hub repair activation on the actual grouped Ext/TCP role sources.
+It requires the already authenticated and published group, the active
+lane-0 pin, the established stock repair session and a coded-group
+boundary. It promotes exactly the current Bind attachment without
+replacing its receive pump. The tested retirement path fences repair
+before detach. The full in-memory role race checks and compile-only
+fixture build passed independently with the pinned local module cache.
+This verifies the splice and build, not a role launch, coding activation,
+or actual recovery through real Ext/TCP sockets. A fixture-local
+arm handoff and guarded runner still need to join before that check.

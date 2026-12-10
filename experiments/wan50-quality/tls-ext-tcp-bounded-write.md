@@ -80,3 +80,13 @@ fixture compilation passed. The fixture has not been run on real
 TCP/TUN. Its first real paired-versus-single run would compare compound
 architectures and must keep the original SOCKS stream, readiness, loss
 profile, application receipt and loaded latency probes unchanged.
+
+The exact `b052640` offline fixture artifact has binary SHA-256
+`41d5407822e8a53347bff2db54fc610806c2d69d7bb2344bfca4135e82a2d46d`
+and manifest SHA-256
+`cecf5c4c4eaec3e1c399ecd19ac3377f4397d0424b9530c2ec63b2159dda2f86`.
+Both endpoint race suites and fixture preflight passed. Internal
+per-lane queue telemetry is not included in this binary. A real pair
+can still measure receipt goodput and loaded p95 with authenticated
+readiness and observed socket activity; report unavailable internal
+counters separately and do not infer isolation if one lane is idle.
