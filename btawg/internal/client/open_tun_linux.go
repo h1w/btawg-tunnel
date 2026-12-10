@@ -54,6 +54,9 @@ func (c *Client) configureForegroundTUN(dev tun.Device, name string) (tun.Device
 		}
 	}
 	c.proxyTCP = makeDial(tunsetup.OverlayTCP, false)
+	if c.wanEndpoint.IsValid() {
+		c.wanSOCKS = makeDial(tunsetup.ExtTCPWANOverlayTCP, false)
+	}
 	if config.IsNativeMode(c.cfg.Transport) {
 		c.nativeSOCKS = makeDial(tunsetup.NativeSOCKSTCP, true)
 	}

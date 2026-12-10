@@ -155,12 +155,15 @@ func (m *Managed) applyLocked(enabled []string, auth Credentials, pools map[stri
 		var c *Client
 		var err error
 		if m.shared != nil {
-			path := m.shared.newPath()
-			c = &Client{cfg: cfg, path: path}
-			if err = path.proxySockets(c, netip.MustParseAddr(cfg.ClientIP)); err == nil {
-				err = c.start(path)
-			} else {
-				_ = path.Close()
+			c, err = newKernelClient(cfg)
+			if err == nil {
+				path := m.shared.newPath()
+				c.path = path
+				if err = path.proxySockets(c, netip.MustParseAddr(cfg.ClientIP)); err == nil {
+					err = c.start(path)
+				} else {
+					_ = path.Close()
+				}
 			}
 		} else {
 			c, err = New(cfg)

@@ -482,6 +482,58 @@ then caps BBR pacing probes before requesting a larger send buffer, up to
 4 MiB requested (8 MiB accounted where the kernel allows it). LAN sockets
 and sockets without measured pressure retain the initial buffer.
 
+### Opt-in Linux AWG Extended/TCP WAN profile
+
+This profile is for SOCKS5 CONNECT over **`socks5-awg-ext-tcp`** with a Linux
+kernel TUN client and a Linux hub. The stock listener and client settings
+remain the default. Use a separate IPv4 TCP port for the profile because the
+hub must leave the receive buffer unlocked **before SYN**, when the carrier
+family is not yet known. The extra port accepts only the existing AWG
+Extended/TCP handshake and the usual enrolled peers. It is not advertised by
+DHT or included in exported imports.
+
+Set these local process environment variables on their respective sides.
+For managed systemd services, use an `Environment=` entry under `[Service]`
+in a local drop-in for `btawg-server.service` or `btawg-client.service`.
+
+| Side | Example | Effect |
+|---|---|---|
+| Hub | `BTAWG_EXT_TCP_WAN_LISTEN=0.0.0.0:16882` | Adds the Ext/TCP-only listener. Accepted sockets inherit BBR and an 8 MiB effective send buffer. Linux controls the receive buffer. |
+| Client | `BTAWG_EXT_TCP_WAN_ENDPOINT=192.0.2.10:16882` | For real-TUN AWG Ext/TCP only, overrides the imported endpoint and DHT, retains outer BBR with 8 MiB effective send/receive buffers, and requests a 4 MiB Reno send buffer (8 MiB effective) on the TUN-bound SOCKS upstream TCP socket. |
+
+Use the real hub IPv4 address, an unused TCP port other than the stock
+carrier port, and your existing AWG Ext/TCP import. The hub can bind a specific
+local IPv4 address instead of `0.0.0.0`. Keep the stock carrier port for other
+clients and allow the new TCP port through any firewall or NAT as needed.
+Other modes, DNS, transparent TUN traffic, native SOCKS and non-Linux
+clients retain their existing settings.
+
+**Operator prerequisites for the measured profile** are a Linux BBR
+controller available on both ends, `fq` on the actual client underlay
+interface, at least 4 MiB for `net.core.wmem_max` on both hosts and for
+`net.core.rmem_max` on the client, and hub
+`net.ipv4.tcp_moderate_rcvbuf=1` with
+`net.ipv4.tcp_rmem=4096 1048576 33554432`. The latter starts the receiver at
+1 MiB and allows growth to 32 MiB. The profile does not install qdiscs, set
+sysctls, open firewall rules, or add routes. Use `ip route get`, `tc qdisc
+show`, and `ss -tinm` to check the actual underlay and socket settings.
+
+The client does not silently fall back to the stock port or another
+congestion controller. If the configured hub port fails to bind, startup
+fails and any listeners opened during that attempt are closed. Once running,
+the opt-in listener retries temporary accept failures. A terminal failure
+logs and closes only that listener. Restart the hub to recreate it.
+To roll back, remove both environment settings and restart the services.
+
+The lab used the full SOCKS/AWG/Ext/TCP path with real TUN and NAT at 200 ms
+RTT and 1% loss per direction (lab revisions `1d75616` and `7d9a878` on
+runtime `5f42c5d`). That import had no TLS hub pin. The production profile
+does not change framing or disable protected negotiation for imports with
+pins, and the lab result is not a throughput guarantee for those imports or
+for other WANs. The separate SOCKS listener reliability changes bound
+negotiation and handle accept errors. They do not establish a fix for the
+historical long-lived disconnect.
+
 ## Run a client (any PC)
 
 ```sh

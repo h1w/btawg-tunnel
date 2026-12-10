@@ -78,12 +78,15 @@ type Server struct {
 	mesh   *meshControl
 	egress map[*tcpEgressSession]struct{} // protected by applyMu
 
-	udpPC  net.PacketConn
-	sock   utp.Socket
-	tcpLn  net.Listener
-	anns   []*dht.Announcer
-	dnsLn  net.Listener
-	closed chan struct{}
+	udpPC        net.PacketConn
+	sock         utp.Socket
+	tcpLn        net.Listener
+	wanTCPAddr   netip.AddrPort
+	wanTCPLn     net.Listener
+	wanTCPHashes map[[20]byte]string
+	anns         []*dht.Announcer
+	dnsLn        net.Listener
+	closed       chan struct{}
 }
 
 // New builds an overlay-only userspace hub, without Internet forwarding.
@@ -191,6 +194,10 @@ func prepareServer(cfg config.ServerConfig, st *store.Store) (*Server, error) {
 	if cfg.WGPort == cfg.AWGPort || cfg.WGPort == cfg.CarrierPort || cfg.AWGPort == cfg.CarrierPort {
 		return nil, fmt.Errorf("carrier, AWG and WG UDP ports must differ")
 	}
+	wanTCPAddr, err := config.ExtTCPWANListen(cfg.CarrierPort)
+	if err != nil {
+		return nil, err
+	}
 	if cfg.ExternalIP == "" {
 		if c, err := net.Dial("udp4", "1.1.1.1:53"); err == nil {
 			cfg.ExternalIP = c.LocalAddr().(*net.UDPAddr).IP.String()
@@ -248,6 +255,7 @@ func prepareServer(cfg config.ServerConfig, st *store.Store) (*Server, error) {
 	}
 
 	s := &Server{
+		wanTCPAddr:   wanTCPAddr,
 		cfg:          cfg,
 		st:           st,
 		infoHash:     [20]byte(ih),
@@ -367,7 +375,7 @@ func (s *Server) finish() error {
 		}
 		s.anns = append(s.anns, ann)
 	}
-	return nil
+	return s.openExtTCPWAN()
 }
 
 // InfoHash returns the deployment's hex infohash (shown by the panel, carried
@@ -500,6 +508,9 @@ func (s *Server) Run(ctx context.Context) error {
 	s.meshWG.Go(func() { errs <- direct.ServeObserver(runCtx, s.sock) })
 	s.mu.Unlock()
 	defer func() { cancel(); s.meshWG.Wait() }()
+	if s.wanTCPLn != nil {
+		go s.serveExtTCPWAN(runCtx)
+	}
 	for _, ln := range listeners {
 		go func(ln listener) {
 			for {
@@ -508,16 +519,9 @@ func (s *Server) Run(ctx context.Context) error {
 					errs <- err
 					return
 				}
-				s.mu.Lock()
-				select {
-				case <-s.closed:
-					s.mu.Unlock()
-					_ = c.Close()
+				if !s.startCarrierSession(runCtx, c, ln.proto, s.hashes) {
 					return
-				default:
 				}
-				s.carrierWG.Go(func() { s.acceptConn(runCtx, c, ln.proto) })
-				s.mu.Unlock()
 			}
 		}(ln)
 	}
@@ -531,6 +535,19 @@ func (s *Server) Run(ctx context.Context) error {
 		default:
 			return fmt.Errorf("hub listener: %w", err)
 		}
+	}
+}
+
+func (s *Server) startCarrierSession(ctx context.Context, c net.Conn, proto string, hashes map[[20]byte]string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	select {
+	case <-s.closed:
+		_ = c.Close()
+		return false
+	default:
+		s.carrierWG.Go(func() { s.acceptConn(ctx, c, proto, hashes) })
+		return true
 	}
 }
 
@@ -580,14 +597,14 @@ func carrierMode(family, proto string) string {
 	return ""
 }
 
-func (s *Server) acceptConn(ctx context.Context, c net.Conn, proto string) {
+func (s *Server) acceptConn(ctx context.Context, c net.Conn, proto string, hashes map[[20]byte]string) {
 	defer c.Close()
 	stop := context.AfterFunc(ctx, func() { _ = c.Close() })
 	defer stop()
 	if err := c.SetDeadline(time.Now().Add(10 * time.Second)); err != nil {
 		return
 	}
-	t, theirs, family, err := carrier.AcceptHub(c, s.peerID, s.hashes)
+	t, theirs, family, err := carrier.AcceptHub(c, s.peerID, hashes)
 	if err != nil {
 		return
 	}
@@ -951,6 +968,9 @@ func (s *Server) Close() error {
 		}
 		if s.tcpLn != nil {
 			_ = s.tcpLn.Close()
+		}
+		if s.wanTCPLn != nil {
+			_ = s.wanTCPLn.Close()
 		}
 		if s.udpPC != nil {
 			_ = s.udpPC.Close()

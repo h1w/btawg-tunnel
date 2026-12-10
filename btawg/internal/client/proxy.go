@@ -109,6 +109,9 @@ func (c *Client) localProxy() *socks.Server {
 
 func (c *Client) dialSOCKSData(ctx context.Context, gateway netip.Addr, dst netip.AddrPort) (net.Conn, error) {
 	if c.nativeSOCKS == nil {
+		if c.wanSOCKS != nil {
+			return c.wanSOCKS(ctx, dst)
+		}
 		return c.proxyTCP(ctx, dst)
 	}
 	conn, err := c.nativeSOCKS(ctx, netip.AddrPortFrom(gateway, hubrelay.Port))

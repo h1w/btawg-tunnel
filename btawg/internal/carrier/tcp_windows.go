@@ -25,3 +25,11 @@ func TCPControl(_, _ string, conn syscall.RawConn) error {
 	}
 	return nil
 }
+
+func ExtTCPWANClientControl(_, _ string, _ syscall.RawConn) error {
+	return fmt.Errorf("Ext/TCP WAN profile is only supported on Linux")
+}
+
+func ExtTCPWANHubControl(_, _ string, _ syscall.RawConn) error {
+	return fmt.Errorf("Ext/TCP WAN profile is only supported on Linux")
+}

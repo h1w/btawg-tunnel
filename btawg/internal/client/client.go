@@ -44,6 +44,8 @@ type Client struct {
 
 	proxyTCP    func(ctx context.Context, addr netip.AddrPort) (net.Conn, error)
 	nativeSOCKS func(ctx context.Context, addr netip.AddrPort) (net.Conn, error)
+	wanSOCKS    func(ctx context.Context, addr netip.AddrPort) (net.Conn, error)
+	wanEndpoint netip.AddrPort
 	proxyUDP    func(ctx context.Context) (net.PacketConn, error)
 	closeTUN    func() error
 	path        *tunPath
@@ -79,9 +81,11 @@ func New(cfg config.ClientConfig) (*Client, error) {
 
 // NewRealTUN builds a foreground client on its own kernel TUN.
 func NewRealTUN(cfg config.ClientConfig, tunName string) (*Client, error) {
-	cfg.Transport = config.CanonicalMode(cfg.Transport)
-	c := &Client{cfg: cfg}
-	dev, err := openClientTUN(cfg, tunName)
+	c, err := newKernelClient(cfg)
+	if err != nil {
+		return nil, err
+	}
+	dev, err := openClientTUN(c.cfg, tunName)
 	if err != nil {
 		return nil, err
 	}
@@ -98,6 +102,15 @@ func NewRealTUN(cfg config.ClientConfig, tunName string) (*Client, error) {
 		return nil, err
 	}
 	return c, nil
+}
+
+func newKernelClient(cfg config.ClientConfig) (*Client, error) {
+	cfg.Transport = config.CanonicalMode(cfg.Transport)
+	addr, err := config.ExtTCPWANEndpoint(cfg.Transport)
+	if err != nil {
+		return nil, err
+	}
+	return &Client{cfg: cfg, wanEndpoint: addr}, nil
 }
 
 func openClientTUN(cfg config.ClientConfig, name string) (tun.Device, error) {
@@ -194,6 +207,10 @@ func (c *Client) startDiscovery() error {
 	infoHash, err := awg.InfoHashBytes(hash)
 	if err != nil {
 		return fmt.Errorf("config infohash: %w", err)
+	}
+	if ep := c.wanEndpoint; ep.IsValid() {
+		c.disc = func(context.Context) ([]netip.AddrPort, error) { return []netip.AddrPort{ep}, nil }
+		return nil
 	}
 	if c.cfg.CarrierEndpoint != "" {
 		ap, err := netip.ParseAddrPort(c.cfg.CarrierEndpoint)
@@ -465,11 +482,15 @@ func (c *Client) connectCarrier(ctx context.Context, addr netip.AddrPort) (carri
 		closeSocket = sock.Close
 	case config.ModeExtTCP, config.ModeReqTCP, config.ModeTLSExtTCP, config.ModeTLSReqTCP:
 		var guard tunsetup.UnderlayDialGuard
+		control := carrier.TCPControl
+		if c.wanEndpoint.IsValid() {
+			control = carrier.ExtTCPWANClientControl
+		}
 		d := net.Dialer{Control: func(network, address string, raw syscall.RawConn) error {
 			if err := guard.Control(network, address, raw); err != nil {
 				return err
 			}
-			return carrier.TCPControl(network, address, raw)
+			return control(network, address, raw)
 		}}
 		conn, err = d.DialContext(ctx, "tcp", addr.String())
 		if err != nil {
