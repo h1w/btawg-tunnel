@@ -1,13 +1,15 @@
 # AWG Ext/uTP continuous flight feasibility
 
-One private SOCKS download started at 200 ms RTT without artificial
-loss. At about 20.45 s into the same 36-second send window, two existing
+One private SOCKS download started at 200 ms RTT with no loss injected
+by netem. At about 20.45 s into the same 36-second send window, two existing
 netem qdiscs gained independent 1% loss (seeds 47031/147031) without
 changing handles or resetting counters. The two changes took 13.66 ms.
 This mixed-condition run is not an 8-second cold score or a matched
 qualification input. The private hub TBF read back at 80 Mbps with a
-180,000 B limit. The largest sampled TBF backlog was 5,796 B.
-Rate readback does not establish physical headroom.
+180,000 B limit. The largest sampled TBF backlog was 5,796 B, but the
+packet counter already recorded 161 TBF drops by +1.571 s and stayed at
+161 through drain. The sampled backlog missed that startup overflow.
+The delay-only phase was not a loss-free headroom calibration.
 
 The original receiver verified **21,692,416 bytes at 4.153 Mbps over
 41.790083 s** for the whole mixed run. Readiness RTT was 201.577 ms.
@@ -26,6 +28,14 @@ window was still about 25 MB. Across the 30 samples conservatively
 inside the loss epoch, median/max flight were 20,386/97,007 B. This is
 evidence of insufficient measured flight and a collapsing congestion
 window, not a way to attribute the collapse to particular repair callbacks.
+
+Client ordered uTP delivery advanced 2,178,924 B across the two
+loss-epoch sample endpoints spanning 15.021 s. The application read
+**zero payload bytes** in the separated interval (+20.711 to +36.000 s).
+The last observed read before the interval was at +20.542 s, at byte
+18,872,688. The next was at +41.178 s. These userspace offsets are
+covered by the whole-stream SHA receipt and are not an independent epoch
+receipt. They do not identify the cause of the inner TCP stall.
 
 Independent sender/receiver header capture reported zero kernel drops
 but failed its predeclared clock comparison, at about -3.369/-8.053 ms
