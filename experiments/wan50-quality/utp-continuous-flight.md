@@ -341,3 +341,30 @@ inner recovery handshake is ready. Split the failed predicate before
 retrying. If normal negotiation is merely pending, preserve the cold
 application path and use a bounded, authenticated deferred arm tied to
 the existing generation rather than bypassing readiness or forcing code.
+
+## First schema-2 AWG Ext/TCP parity pair
+
+The independent offline build of `bc47d18` passed after fixing a
+negative-test fixture that accidentally fed its restarted client an
+earlier challenge. The production/overlay implementation was not
+relaxed. Fixture SHA-256
+`2402e90d58fb7b873c76752de117201f58c45a54f3d5669ddfccd9d5f93b4bec`.
+The matching launcher `259a657` used helper SHA-256
+`2c5da3f2d94f6ce2247ceda7f2392f17b097706ad564443ed24df4c556ecd209`.
+
+| Arm, real cold SOCKS down at 200 ms/1% | Verified goodput | Loaded p95 / max | Replies |
+| --- | ---: | ---: | ---: |
+| Stock pin | 4.768 Mbps | 528 / 569 ms | 40/40 |
+| Schema-2 parity pin | 5.705 Mbps | 530 / 693 ms | 40/40 |
+
+Both SHA receipts verified, original carrier identities held, and
+netem drained. The parity hub's exact readback was `ready true` and
+its real registration response was `armed`. It did not take the
+`registered_pending` path on this run. No qualifying in-gate repair
+delivery was observed. Do not attribute the goodput difference to
+parity, infer that no parity was generated, or count this as live proof
+of deferred completion. The next discriminator is where the existing
+stock policy stops between coding, tagged send, sibling admission and
+peer delivery, so an actual repair can be observed before evaluating
+performance. Raw pair SHA-256
+`c0a61566b44622293e850d18cca37f98cd0eb07a3ac034f0f5b7af9ecb5f7b80`.
