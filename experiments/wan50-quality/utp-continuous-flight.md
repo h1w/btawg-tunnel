@@ -124,8 +124,35 @@ Four focused tests passed under the race detector, including publication
 replacement during the origin claim. They use a stand-in origin callback
 and do not establish this behavior for the actual producer and receiver
 together. The first held-original fixture knows the original's lane
-from its trusted schedule. Dynamic placement attribution and full
-protected reconstruction have not yet been verified.
+from its trusted schedule. Dynamic placement attribution remains open.
+
+## Full in-memory protected recovery
+
+`wan50-awg-parity-integration-lab` revision `ea17ad3` stages the exact
+patched AWG engine `8189ec5`, parity origin `cf81bca` and bounded
+admission `6d71aec`. An independent hash-fenced run compiled and tested
+the full assembly under the race detector. Both actual AWG devices
+ran over bounded memory lanes, with stock authenticated repair and
+the existing coded profile selected by the fixture. The test delivered
+seven genuine originals, held the eighth on lane 0 and reconstructed
+its exact bytes from one genuine parity row received on lane 1. The
+second repair row remained held. The original processed after release
+was not delivered again. A separate exact ciphertext replay did not
+reach the post-AWG receiver. The fixture did not infer timing or class
+from ciphertext and fixes the original lane in trusted setup.
+
+Reproduce in the lab worktree with the committed `check.py --check`
+and the populated pinned module cache. The verified source digests are
+`f4c977498fb707f9afd199fe94bfe24939264e3d715df2fbe17ec69f21df7102`
+for the checker and
+`7d77eeb4a79014fa6c175d2256f804fe28115bdd82618c1de6db998c0ffef1f7`
+for `recovery_test.go`. The runner staged from pinned local Git inputs,
+used the existing module cache as an offline file proxy, and exited 0.
+
+This verifies a single explicit loss-isolation mechanism. It does not
+test real TCP/uTP, real TUN/SOCKS, automatic coding activation, repeated
+or whole-lane loss, or any speed or p95 target. Require a real-carrier
+fixture and an exercised, matched A/B before making a performance claim.
 
 The newer isolated-release model `ba7766a` did not advance an
 ordered-credit/oldest-gap guard. For loss seed 47031 it avoided the

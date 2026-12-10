@@ -61,3 +61,12 @@ and independent authenticated streams while retaining the existing
 packet path. The source and ownership integration map is `c97eece` in
 the same lab branch. The in-memory result does not improve the speed of one
 bulk stream or qualify any matrix row.
+
+Hub increment `728a2f1` stages the exact stock accept and router paths
+with an archive-only paired owner. Two pinned sessions are required
+before it publishes one stock engine route. The bounded-memory tests
+also keep a TUN write pending during retirement and verify that primary
+and reverse routes are fenced before that write drains. They establish
+neither a kernel TUN write deadline nor any performance improvement.
+The paired client owner, fixture hooks and live measurement remain
+separate work.
