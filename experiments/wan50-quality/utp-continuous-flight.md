@@ -104,6 +104,43 @@ window growth and recovery in addition to ordered release, not turning
 up a fixed minimum window or RTO. Raw `attribution.json` SHA-256 is
 `f19e9c00a40730f0d92abb11b4df31d41585db36960d6d6f72abec8331e3e1ab`.
 
+## Cold uTP window-cut readback
+
+The single observation-only rerun with `227879d` kept the stock
+controller, real cold SOCKS workload, 8-second send window and
+47031/147031 seeds. The corrected artifact SHA-256 is
+`5e93e1d5dc2eb871794f1ca1ec5dddce241258be596cc049f0f7373ceb98f074`.
+It verified 928,368 bytes in 10.283327 s (**0.722 Mbps**) and loaded
+p95/max **1,208/1,212 ms**, 40/40 replies, with 203.299 ms readiness
+RTT. This is diagnostic, not a comparison of controller treatments.
+
+All three clock anchor series passed the predeclared checks. The
+origin tap had one or more records outside the 10 ms dequeue-lag
+bound (maximum bound 12.605 ms), so cross-layer attribution is still
+censored. There were no socket capture drops, missing timestamps, or
+invalid headers. The independent shared-monotonic uTP evidence passed:
+
+- 1,199 accepted-to-send observations and eight forward SACK repairs,
+  all on the second attempt. The first observed outer gap released
+  208.837 ms after detection.
+- **13 actual window decreases**, all SACK-triggered: seven on the hub
+  and six on the client. No RTO, idle or delay-controller decreases
+  occurred in the reviewed eight-second interval.
+- In 15 of 16 hub heartbeats a write had bytes waiting for admission.
+  Median in-flight data was 98.742% of the current congestion window
+  by per-sample ratio, while the median peer-advertised window was
+  25,165,824 B. Outstanding bytes can exceed the locally reduced window
+  immediately after a cut. This supports a sender congestion-window
+  limit over receiver credit starvation at the sampled times.
+
+Next test recovery after actual cuts while preserving fast repair and
+normal reaction to a growing queue, RTO, or capacity contraction.
+Sparse-loss behavior alone is insufficient. A roughly 1.25 MB flight
+at 50 Mbps and 200 ms RTT contains on the order of nine forward losses
+per flight at 1% independent packet loss. A design that needs an entire
+loss-free round to grow may not reach the user's target. Raw result
+SHA-256 `787c316f3ded64bd9f748013dba891ed38f9222431a811fa5e1ca3af848c8630`.
+
 ## Independent release, offline boundary and model
 
 `wan50-utp-isolated-delivery-lab` commit `55995e4` tests independent
