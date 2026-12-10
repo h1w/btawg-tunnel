@@ -77,3 +77,16 @@ ordering or fast sparse repair alone as a joint fix. It is not a live
 throughput result. Next isolate the first unrepaired bulk gap and
 enforce bounded bulk recovery under shared congestion before promoting
 any policy to a real fixture.
+
+An independent boundary check (`wan50-awg-independent-repair-lab`,
+`fd298ba`) verifies why the current interface cannot attach genuine
+repair intent to delivery on a sibling lane. The fixture used the exact
+Bind and grouped scheduler and held one in-memory lane. A would-be
+repair token remained on the held lane while the sibling delivered
+unrelated data. The pinned AWG send path compacts sealed buffers and
+can evict and recycle an outbound element before Bind is called. TUN
+array positions, buffer addresses, and ciphertext characteristics do
+not safely identify intent. The test did not reconstruct genuine parity.
+The next lab step requires explicit local metadata carried with the
+engine-owned outbound element and checked against the live peer and
+generation at admission, without changing bytes on the wire.
