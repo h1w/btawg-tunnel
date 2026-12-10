@@ -115,13 +115,17 @@ trusted size ceiling instead of requiring a pre-seal exact size,
 verifies the sealed length, refunds unused reserved capacity, and
 charges the actual bytes atomically under the same queue limits.
 
-The origin token and the group reservation token are distinct. The
-integration must claim the former from the bound local producer, then
-revalidate the live publication and translate into a one-use group
-admission; it cannot use the raw origin token as a reservation. The
-initial held-original fixture knows the original's lane from its
-trusted schedule. Dynamic placement attribution and full protected
-reconstruction have not yet been verified.
+The origin token and the group reservation token are distinct. In
+`wan50-awg-parity-integration-lab` revision `5426caf`, the exact Bind
+claims the origin outside its locks, rechecks the publication, then
+translates and charges the group reservation. A failed mixed batch
+does not retry the normal send path or retain unused reservations.
+Four focused tests passed under the race detector, including publication
+replacement during the origin claim. They use a stand-in origin callback
+and do not establish this behavior for the actual producer and receiver
+together. The first held-original fixture knows the original's lane
+from its trusted schedule. Dynamic placement attribution and full
+protected reconstruction have not yet been verified.
 
 The newer isolated-release model `ba7766a` did not advance an
 ordered-credit/oldest-gap guard. For loss seed 47031 it avoided the
