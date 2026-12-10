@@ -42,3 +42,32 @@ overlays are not qualification inputs.
   and `fresh-flight-awg-ext-utp-47031` runs.
 
 The standalone gate and the earlier qualification record are unchanged.
+
+## Exact baseline cohort `native-stock-repeat-8s`
+
+This separate [stock-only cohort](native-stock-repeat-8s.tsv) pairs the
+three stock uploads from `native-fq-up-pair` with the three later downloads
+from `native-stock-down-controls`. The two sequential blocks used the
+same exact `de769cf` fixture, `23b9f7d` runner, 8-second window, combined
+profile, observation setting, direct AWG ingress and stock `fq_codel`
+client TUN. There are no `fq` treatment rows in this cohort.
+
+| Seed | Down Mbps / p95 / missed | Up Mbps / p95 / missed |
+|---:|---|---|
+| 47031 | 64.305 / 201 ms / 1 of 40 | 67.503 / 201 ms / 0 of 40 |
+| 47032 | 62.469 / 201 ms / 1 of 40 | 67.502 / 203 ms / 1 of 40 |
+| 47033 | 64.806 / 203 ms / 1 of 40 | 64.350 / 201 ms / 0 of 40 |
+
+All six SHA-verified rows met the directional thresholds in this cohort.
+No loaded tail recurred in the downloads, so no additional trace trial
+was run. The separate historical cohort still contains the 248 and 288 ms
+upload failures and the 238 ms download failure. Do not replace or pool
+those rows with these repeated seeds, or infer universal qualification.
+
+Fixture SHA-256 is `f9100918d81bc9bc7592c8eeaef85e4c33d5013657d25e472f2c9f8243ea2d3d`.
+The two bundle manifests list identical checksums. The source summary
+SHA-256 values are `1af32ff293a78ff64a979c50fa4d90b6fd672685e174660e5f9f5bffeaef3f3f`
+(up A/B, stock rows only) and
+`e838c065659e36d98b15f6340e636540f03519bb7979101e4dde7c56d9ea0529`
+(down controls). The sanitized TSV SHA-256 is
+`c583bc1e252d753b7c1ad0a0b1e9bb4053bdabb1893cd57505cd465a5ffa2789`.
