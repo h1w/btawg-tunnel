@@ -1,0 +1,42 @@
+# TLS Ext/TCP bounded-write diagnostic
+
+One matched downlink diagnostic at 200 ms RTT and 1% independently
+injected packet loss in each direction, seeds 47031/147031. Both arms
+used the same reviewed hub binary and stock client, origin and app from
+production ancestry `de769cf`. Each used one real SOCKS flow and the
+same cold eight-second send window. The policy was attested before
+SOCKS CONNECT and before the send gate, on one stable outer socket
+pair. Both arms used the same maximum four-entry nonblocking drain.
+Only call granularity differed. `packet` wrote whole IP packets one at
+a time, and `coalesce` wrote the same kind of ready groups in FIFO order.
+
+| Policy | SHA-verified bytes | Elapsed s | Goodput Mbps | Loaded p95 / max ms | Loaded replies | Ready RTT ms |
+|---|---:|---:|---:|---:|:---:|---:|
+| Packet writes | 4,619,736 | 9.088776 | 4.066 | 510 / 603 | 40/40 | 201.741 |
+| Bounded coalescing | 3,906,268 | 9.380763 | 3.331 | 636 / 708 | 40/40 | 200.551 |
+
+Both arms exercised the shared ready drain, with 1,147 and 1,015
+multi-packet reads. Complete encrypted TLS records went from 3,807 to
+1,146, or **864.1 → 307.6 per verified MiB**. Carrier calls per verified
+MiB went from 864.1 to 710.8. No partial or unparsed ciphertext writes
+were reported. Record and call counters cover the established session
+lifetime. The denominators are verified file bytes, not wire bytes.
+
+Sampled hub TCP `notsent` p95 rose from 72,786 B to 182,830 B, with
+15 samples per arm; the retransmitted byte delta was 40,212 → 32,414 B
+over the sampled span. This is neither packet-level dwell nor a direct
+measurement of causality. Both arms reported zero hub engine queue
+drops and no socket changes. The observed c2h/h2c netem drop rates were
+1.2962/0.9117% and 1.4305/0.9991%. A shared seed is not the same loss
+sequence across differing packet schedules.
+
+**Do not advance.** The coalescer materially changed the intended
+record granularity, but verified goodput fell 18% and loaded p95 rose
+126 ms. This rejects the tested writer optimization for the current
+joint objective; it does not prove which downstream stage caused the
+regression or that write granularity is irrelevant under all paths.
+
+Source `wan50-tls-bounded-write-lab`, candidate source `fa16ee1`, guarded
+launcher `7dc9006`, result `tls-bounded-write-pair-47031`. Reviewed
+fixture SHA-256 `7cdd445fb321678ad89ade0d6998201e7ad13d0384545ed824d7469782271b96`.
+Pair-results SHA-256 `4cadf70b515d88b362d70a8fe650bea08bd52491ff681159aa06c71d37098852`.

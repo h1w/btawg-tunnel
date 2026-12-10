@@ -36,6 +36,7 @@ carrier delivery. ICMP coverage was 37 of 40, with no WAN capture drops.
 - [Same-binary Ext/TCP scheduling control](grouped-ext-policy-pair.md)
 - [Same-flow uTP loss-transition diagnostic](utp-continuous-flight.md)
 - [First Req/TCP accepted-socket LOWAT attempt](req-tcp-lowat-first-attempt.md)
+- [TLS Ext/TCP bounded-write comparison](tls-ext-tcp-bounded-write.md)
 - [Structured findings and exact source references](findings.json)
 
 ## Offline gate
