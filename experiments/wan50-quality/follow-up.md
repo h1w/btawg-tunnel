@@ -4073,3 +4073,34 @@ the accepted bytes drained. This is a private loopback
 instrumentation control. It does not show which boundary
 limits the real WAN path or justify changing the credit
 window in production.
+
+### TLS Ext/TCP backlog hold fired only at the existing pacing floor
+
+The locked `t25h` pair used sealed overlay `fa79527` and the
+historical 100 Mbps/86-frame lab profile, not the primary
+150 Mbps pressure matrix. Both trace manifests verified.
+Both real-TUN arms timed out without a body receipt. Their
+eight-second read counts were 2,506,752 B (stock) and
+2,195,456 B (hold), with 22/40 and 10/40 application
+echoes, respectively. Neither p95 is measurable.
+
+An independent trace reduction found exactly one in-window
+`backlog_decay_deferred` event at +3.298895 s. At that event
+the current pacing cap was already the 262,144 B/s floor,
+with 1,379,044 B queued but unsent. Adjacent sampled
+maximum and effective pacing rates were at that same
+floor. The logged hold therefore did not prevent any
+strictly lower applied rate. The treatment entered the
+floor between the +2.897 and +3.146 s samples, before the
+defer event. In stock the first observed finite cap was
+1,023,325 B/s at +3.699 s. The sampler snapshots bound
+when the difference appeared, not exactly which ACK epoch
+calculated the initial cap. Do not treat the timeout pair
+as evidence against a real non-floor hold, or repeat it
+without requiring a counterfactual decay first. The next
+check is the first-cap estimator and its recovery condition,
+not more send buffering.
+
+Stock/hold shaped-log SHA-256 respectively
+`fe56c197fa6a6da53446cb1765df09456b0ddea4a885768e07293df11af729bb`
+and `797055e6f8676e1bd724dbf94ab1405d59ae5cb45e00d8d432fc187435b3af65`.
