@@ -4000,3 +4000,40 @@ Independent log SHA-256
 `71afae2de63aba89084337a6feea80537a7a387c84ea8d549a20e229b6276add`.
 Exact matched rows SHA-256
 `c86bc1806cda36a3ffaceaae99f6322fa66521d91812eae5bab564a80e94d613`.
+
+### Native AWG activates the settled-loss candidate in both live directions
+
+The locked `t25f` pair used sealed overlay `3e42d46` over exact
+base `de769cf`, the same legacy pressure emitter and
+seed pair 47031/147031. The earlier `t25c` run stopped at the
+bundle preflight before traffic; `t25f` ran all four transfers.
+All four bodies verified and all competing offers were
+43.886 Mbps with zero missed pressure frames.
+
+| Direction | Stock body Mbps | Candidate body Mbps | Stock / candidate loaded p95 |
+|---|---:|---:|---:|
+| Download | 29.559 | 38.214 | 206.766 / 207.185 ms |
+| Upload | 28.902 | 36.057 | Both censored (37/40) |
+
+The local candidate Rx promotion is present in the raw
+client-side download snapshot and hub-side upload snapshot.
+Their receiver recovered-packet totals were 417 and 346,
+versus 307 and 268 in stock. They are counts on different
+delivered workloads, not packet-identical repair comparisons.
+The candidate increased body-rate in this pair, but did not
+hit the speed gate or supply a measurable uplink p95.
+
+All rows are nevertheless marked invalid by the reporter.
+It requires a decoder group timeline on both ends, but the
+transmitting-only telemetry omits that JSON field when its
+decoder counters are zero. The recovery records exist and
+their activation fields are present. Preserve the rejected
+raw summary, fix the optional-empty-field parser, and
+replay reporting before using any row as a paired acceptance
+result. Do not equate this apparent gain on one seed with an
+accepted result.
+
+Manifest SHA-256
+`50b0d7e6a6f9aa001c81b10bf4d4787995b0903916ce3bb4b930d433ff569c21`.
+Raw summary SHA-256
+`b48a928120f8f47f967f8b7c4375aa984eb0ede21e53b22687da3e438aa8e921`.
