@@ -245,3 +245,36 @@ after a short or ambiguous write. The compiled lab artifact SHA-256 is
 That artifact and those tests do not establish live performance. A
 separate paired runner must show both authenticated lanes and the actual
 gate-bound work before the effect can be measured.
+
+## First live fixed-versus-ready dispatcher pair
+
+`bb16a2b` used the same `5ba13a6` fixture in both arms. One stock
+SOCKS5/TUN/NAT downlink ran at 200 ms RTT and 1% independently in
+each direction before attach, seeds 47031/147031, 8-second send
+window. Only the staged downstream dispatcher strategy changed.
+Uplink affinity, authentication, traffic, and the original shared
+256-packet budget per group were unchanged.
+
+| Policy | Verified bytes | Goodput | Loaded p95 / max | Hub queue drops | Peak owned packets |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Fixed affinity | 3,252,972 | 2.817 Mbps | 602 / 646 ms | 0 | 98 |
+| Ready lane | 5,121,972 | 4.339 Mbps | 424 / 453 ms | 0 | 180 |
+
+Both runs had 40/40 replies, stable carriers, drained netem and
+no other measured qdisc drops. Every admitted packet credit was
+reclaimed. The fixed arm's sampled hub TCP TX was 5,360/2,766,684 B
+on lanes 0/1, versus 2,151,036/2,137,854 B for ready. Local overtakes
+were 0 versus 2, the configured bound. Hub maximum queue age was
+3.967 versus 10.003 ms, and max local writer hold was 2.028 versus
+8.227 ms. These are local grouped counters for publication through
+close, not WAN reordering or a mapping of any specific encrypted
+byte to flow progress. The SHA receipts establish real app goodput.
+
+The single pair showed higher verified delivery and lower loaded
+p95 with balanced lane use and no extra drops. Neither arm approaches
+the joint target. Do not equate this with validated bidirectional
+isolation, promote it, or compare it as a matched control to the
+earlier FIFO arm. Raw pair SHA-256
+`18c9f82dff09efe7f3416d61917f7066c9ef09f74d856b147a52c287c15356d0`,
+evidence-list SHA-256
+`cc0da175e87d9afe4acafb0434382ce966f21e5424fc985f59a01ee5a4b84e97`.
