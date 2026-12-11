@@ -2574,3 +2574,31 @@ positions as causation. No production code or shaped fixture changed.
 
 Independent replay SHA-256
 `25f0d452ff0bdaf904bbc4ff490a5089d838c14a7e6f2e7f3105c5b676a22176`.
+
+#### The cold µTP stall was a lost prefix and a lost first retry
+
+Independently replayed the diagnostic-only `2ea2f31e8262a589962b891ee0fb410818db7920`
+in `t211`. On seed 47031 the oldest missing useful DATA ID 440
+(native sequence 441) was erased at 3.430200 s. Its first native
+retry was also erased at 3.631152 s. Cumulative ACK remained at
+440 while SACK feedback continued and the sender's window rose
+from 25,121 to 39,622 B between the 3.8 s and 4.8 s bin ends.
+Receiver ordered progress stayed blocked on the same prefix.
+
+At 5.000000 s, with 195 packets in flight, the stock RTO cut
+42,404 to 1,260 B and emitted the third attempt. It arrived at
+5.100146 s and ordered release advanced from 440 to 635. This
+localizes that stall to two erased attempts and time waiting for
+the stock retry, not a window that stayed small or a FIFO drop.
+On independent seed pair 47077/147077, the candidate had only one
+zero-read 200 ms bin. Seeded packet ordinals may shift between arms;
+this evidence does not establish that the growth adjustment caused
+the double erasure or that the long stall is universal.
+
+The next offline test should separate an explicitly controlled
+double-erasure case from random loss. Check whether a tightly
+bounded earlier retry using actual sender-visible ACK/SACK evidence
+can reduce the hole duration while preserving native cuts and
+service budgets. No cwnd tuning or production claim from this
+trace. Independent log SHA-256
+`275d0ed0b31858f200aa4cd387336941de2ed1db1556928b19600df090c2d1dc`.
