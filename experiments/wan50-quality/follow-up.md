@@ -3043,3 +3043,39 @@ cells without treating missing telemetry as zero loss.
 Raw invalid `result.json` and body-only `app.log` SHA-256
 `38a4477f4101de59d570a0c269cae63f7055fdcd7cc6489e33bf05af34d3fabb`
 and `5a1bdc4979f58cdb70085880f1383bbea7088ff648b9dc5bde81f921a934a860`.
+
+### µTP: a gentler SACK cut with pacing is not a viable rate fix
+
+Independent offline race replay `t23j` reproduced the
+`9f4cddb` archive against pinned native µTP source
+`278b31f`. It started with 1.25 MB of useful flight, paced
+DATA at 53 Mbps wire rate, and measured ordered receiver
+bytes at the end of the eight-second send window. The
+treatment changes a native SACK congestion cut from one-half
+to seven-eighths of the current window only with newly ACKed
+DATA and fresh stable RTT samples. Native fast repair and RTO
+behavior remain unchanged.
+
+| Offline profile | Stock ordered Mbps | Candidate ordered Mbps |
+|---|---:|---:|
+| No loss, no competing flow | 48.809 | 48.809 |
+| Independent 1% in both directions, 47031/147031 | 2.729 | 8.555 |
+| Independent 1% in both directions, 47077/147077 | 2.738 | 6.675 |
+| Competing burst flow with real simulated FIFO drops | 15.221 | 15.221 |
+
+The burst control retained 99.97% of the competing flow's
+solo delivery in both arms. The random-loss cases changed
+send ordinals, so they show the outcome of each seeded replay
+but do not isolate the effect of the cut size on identical
+erasures. The stock sender could not sustain target flight
+even starting with sufficient flight for 50 Mbps at 200 ms.
+This rejects the cut adjustment as a solution, not a result
+for any complete tunnel. The clean offer itself was limited
+below target, and the 72 Mbps simulated path is not the 150
+Mbps production-matrix profile. Before another policy test,
+calibrate that model above 60 useful Mbps loss-free, then
+separate rate-control flight deficit from the time ordered
+receiver delivery is stalled behind an unrepaired hole.
+
+Independent replay log SHA-256
+`1d3339d60c6038f6e4d8b4240cea32a300b8dbbdba052f94310ef3f900963288`.
