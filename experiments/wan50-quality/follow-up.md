@@ -3537,7 +3537,15 @@ The sealed `b40faa0` offline cohort measures ordered
 receiver bytes at exactly eight seconds. It combines
 ACK-backed resumption of slow start after native repair
 with a new pacer beginning at 10 Mbps. The stock pacer
-retains its 120 Mbps cap. The two changes are not isolated.
+retains its 120 Mbps cap. Source review found a third
+difference: setting the historical fixture's `candidate`
+flag also enables `rcRateRecovery`, which reads receiver-
+ordered deltas and simulated FIFO state to increase sender
+window. Those are simulator-only inputs, not available to
+the production sender. The helper applied 24,731/27,926 B
+of growth across the two loss runs, and 204,465 B in the
+clean run. Do not attribute the measured improvement to
+ACK-driven recovery or pacing alone.
 
 | Cold model arm | Stock / candidate Mbps | Candidate re-entries | Candidate 50 Mbps bins after 2 seconds |
 |---|---:|---:|---:|
@@ -3553,10 +3561,11 @@ loaded application p95. The test did not attribute each
 pacing cut to fresh RTT versus smoothed RTT. The preserved
 low-capacity row inadvertently kept the 150 Mbps queue-work
 budget and is not an honest 10 Mbps / 86-frame control.
-Do not promote this candidate. An isolated ACK re-entry
-arm with the frozen 120 Mbps pacer, a pacing-only arm, and
-full matching drain/queue controls are required to tell
-which part, if any, is useful.
+Do not promote this mixed candidate. An isolated ACK
+re-entry arm with the frozen 120 Mbps pacer, a pacing-only
+arm, and a combined sender-only arm must all exclude
+the legacy helper. Match drain and queue controls. Keep the
+old mixed arm only as a historical comparison.
 
 Raw replay SHA-256
 `6845164203f7f4027b173a9d7eb589f553164b8ba4f373029a30eff1dbdd972c`.
