@@ -4234,3 +4234,38 @@ not more send buffering.
 Stock/hold shaped-log SHA-256 respectively
 `fe56c197fa6a6da53446cb1765df09456b0ddea4a885768e07293df11af729bb`
 and `797055e6f8676e1bd724dbf94ab1405d59ae5cb45e00d8d432fc187435b3af65`.
+
+#### First-cap trace separates the initial clamp from subsequent decays
+
+The `t25n` traced stock control used seal `17a8946` and the
+same historical lab profile. The real-TUN arm timed out
+again (3,047,424 bytes read in the eight-second window,
+8/40 application echoes). This is a failed transfer with
+valid sampler observations, not a pressure-matrix score.
+
+At +2.497730 s the cap initialized to 905,653 B/s from
+217,356 ACKed bytes over 299.998 ms (724,523 B/s).
+The simultaneously observed BBR pacing rate was 1,906,248 B/s,
+the excess inner RTT estimate was 4.918 ms, and local not-sent
+was 1,014,328 B. That first cap did not start at the floor,
+but it did immediately cut the pacing proposal by more than
+half. At +2.797733 s excess inner RTT rose to 169.409 ms
+and the cap fell to 659,430 B/s. By +4.297727 s a real
+337,628→262,144 B/s decay reached the floor. A further
+series of decisions kept it there. The event label at the
+first floor transition said `decay_noop_floor` even though
+the old and applied values differ, so use those values in
+the reduction. A future hold trace must also separate the
+computed counterfactual cap from the value it applied.
+
+This supports testing a first-cap-only intervention against
+that measured low-queue initialization signature. It does
+not show that the initial clamp caused all the subsequent
+delay, or that removing/defering a cap would be safe under
+pressure. Keep later decay and the cold score unchanged in
+the isolating comparison.
+
+Manifest SHA-256
+`82337b60d831298ef6fa16c363fba02ff63f856644b903164e5e28a3de310b63`.
+Raw shaped-log SHA-256
+`b0715194ef16a47e5778d0b48381f1fc47f55c095476a167a55159708565209a`.
