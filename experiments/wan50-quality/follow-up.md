@@ -1545,3 +1545,26 @@ matched control for this packet-granular result. Keep the receipt
 and measured timing without scoring either as a qualifying pass.
 
 Raw `shaped-close-control.log` SHA-256 `2e7ee1d8704e150bb850948bd7b2ddcc488bf31cd138c686d049d54cb70855f1`.
+
+The `336a349` same-binary pair then used the same packet-granular
+settings in both arms. Both downloads were 16 MiB and both
+256 KiB uploads completed. The two SHA receipts and both EOFs
+verified in each arm. The two netem qdiscs drained after each
+receipt, without adding their drain time to the download or cold
+timers.
+
+| TLS Req/TCP file pilot | Download body Mbps | Download Mbps including cold setup | Stock queue guard |
+|---|---:|---:|---|
+| Guarded TUN inner TCP | 2.013 | 1.901 | Pass |
+| Exclusive byte relay with bounded test close | 38.974 | 21.201 | Fail |
+
+Both use one Req/TCP/TLS carrier connection. The direct arm does
+not use an inner TUN or inner TCP connection, and it still exceeded
+the nominal origin send-buffer comparison (1,535,096 vs 1,523,200
+B). No loaded p95 or eight-second send window was measured. This
+shows a throughput effect on a matched private file workload, but
+not an accepted improvement to the stock mode or a qualifying
+result. The remaining work is a legitimate bounded app close and
+backpressure contract plus a real loaded RTT measurement.
+
+Raw `shaped-packet-pair.log` SHA-256 `9d9e7515ea3dca4930b58fe4ade6fe384d156cf64d06c70132bcf4d9f9df5d97`.
