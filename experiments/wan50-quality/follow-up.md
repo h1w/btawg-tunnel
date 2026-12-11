@@ -3194,3 +3194,65 @@ WAN score or waive production overflow qualification.
 
 Bundle manifest SHA-256 `c87d4182daa824b7a4c57b456feab095fb6a306a7bad0214dd1f2091eefc045c`.
 Raw shaped log SHA-256 `a74ca4e71e3c2e7c015841171c69df5e187d5838dd54ae9669a998eeafefba1c`.
+
+### Hardened load replay validates both production TLS Ext/TCP directions
+
+The `e83d7b8` test bundle retains exact stock `de769cf`
+and the 150 Mbps / 86-frame bottleneck. It replaces the lab
+competitor with a 1 ms absolute-slot sender at the unchanged
+20 Mbps for 850 ms / 180 Mbps for 150 ms waveform. It records
+missed slots, brackets each directional netem read separately,
+and keeps raw failures from aborting the report. None of these
+harness changes modifies the tunnel.
+
+The locked `t23x` reran the exact SOCKS5 + TLS Ext/TCP row
+using 200 ms RTT, 47031/147031 seeded nominal 1% in each
+direction, and the real sender's eight-second window.
+
+| Direction | SHA-verified Mbps | Probes | ICMP p95 | Gate FIFO drops | Separate gate netem c2h/h2c |
+|---|---:|---:|---:|---:|---:|
+| Download | 3.576 | 40 / 40 | 571.830 ms | 2,107 | 21 / 333 |
+| Upload | 16.140 | 40 / 40 | 846.624 ms | 5,372 | 344 / 43 |
+
+Both cells had seven fully contained bursts over 150 Mbps,
+five probes in bursts, 43.762/43.886 Mbps average accepted
+competitor offers, drained queues and zero hub engine-drop
+delta. Download missed 82 of 29,062 scheduled pressure frames
+(0.28%) but its lowest complete burst still reached 176.674
+Mbps. Upload missed none and its lowest complete burst
+reached 178.935 Mbps. Neither worst netem observation gap
+(211.736/202.592 ms) approached the rejected historical
+798/1,245 ms gaps. This validates the production-path
+pressure evidence for TLS Ext/TCP at one seed. Neither
+direction approaches the requested joint target.
+
+Bundle manifest SHA-256 `410e58860eb99a5e56f986b248aa7477bc73cdd68036a6d3b3afdad652e3d4ab`.
+Raw pair summary SHA-256 `a133bbd8990632683757a68d0c99dc27fe7d18aa0672ded847407135da26fd13`.
+
+### Origin BBR helps AWG Ext/TCP downlink but leaves latency near 590 ms
+
+The `t240` `e83d7b8` one-factor pair ran real stock
+SOCKS5/AWG Ext/TCP download with the 150 Mbps / 86-frame
+pressure profile and seeds 47031/147031. It changed only
+the private origin's TCP congestion control, attested on
+the actual sender in each arm, without changing either
+outer socket or the production WAN profile.
+
+| Private origin CC | SHA-verified Mbps | Probes | ICMP p95 | Gate FIFO drops | Separate gate netem c2h/h2c |
+|---|---:|---:|---:|---:|---:|
+| CUBIC | 4.541 | 40 / 40 | 584.795 ms | 2,338 | 31 / 346 |
+| BBR | 8.863 | 40 / 40 | 589.086 ms | 2,594 | 36 / 385 |
+
+Both verified overlap and drain and had zero hub engine
+queue drops. Under BBR the measured throughput nearly
+doubled while p95 was 4.291 ms higher. Origin median
+TCP sRTT fell from 355.8 to 305.5 ms, while outer hub sRTT
+was about 201 ms in both. Those socket snapshots are not
+ICMP probe timings. This supports an end-to-end sender
+effect but does not locate the residual latency. The
+origin is arbitrary in deployment, so changing a private
+origin is a mechanism test, not a tunnel fix. Do not mix
+the prior invalid-burst download with this matched pair.
+
+Raw pair summary SHA-256
+`2edd7f03e302e16e9cca6d92d88fcdae87701754cb090fa536e760d020a51bd8`.
