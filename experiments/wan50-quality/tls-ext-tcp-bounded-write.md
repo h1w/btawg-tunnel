@@ -233,3 +233,15 @@ lab mode to allow the eligible complete packet on either lane. Early
 IP delivery is not early in-order TCP application data. A real A/B
 must keep the same queue budget in both arms and demonstrate benefit
 without extra local drops or regressions on mixed flows.
+
+Revision `5ba13a6` stages the actual stock TLS downlink router handoff.
+It transfers the original router packet once, keeps pending and active
+writes under the same 256-packet budget, and rechecks the live route
+before starting a write. Fixed-affinity and ready-lane modes share
+that budget. The staged endpoint race tests cover another flow passing
+a held flow, exact buffer ownership, revoked routes, and retirement
+after a short or ambiguous write. The compiled lab artifact SHA-256 is
+`08fe9ac201110a6ae9fbb982c08d6c119e45564d15347b8908a0105793e5020a`.
+That artifact and those tests do not establish live performance. A
+separate paired runner must show both authenticated lanes and the actual
+gate-bound work before the effect can be measured.
