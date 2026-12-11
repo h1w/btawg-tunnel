@@ -1631,3 +1631,49 @@ Raw control SHA-256
 `e3a17644429c3242a9e4a8327aa9bdfc9ee2067e4eb11ebcddf5b4e92b940719`.
 Raw `owner-shaped-valid-queue.log` SHA-256
 `1155bb93f966a9b971aebb71b4a3e93587d7bff247b2660d0a2179a1577a7e3e`.
+
+## Same-link MPTCP transport-only A/B
+
+`b0d8858`, `t1ws` compared plain BBR TCP with BBR MPTCP on a single
+private WAN veth pair. Both endpoints remained in disposable rootless
+namespaces. A second client address on the same veth supplied the
+second MPTCP subflow. The two arms used the same listener configuration,
+pre-SYN netem settings (100 ms and nominal 1% in each direction,
+47031/147031), eight-second body send gate and content check. Rates
+include drain until the receiver completed the body. Neither arm
+contains SOCKS, TUN, AWG, TLS or carrier framing, and no loaded p95
+was collected.
+
+| Transport | Verified body bytes | Elapsed | Goodput | Received payload delta per subflow at loaded sample |
+|---|---:|---:|---:|---:|
+| TCP | 65,404,928 | 8.347 s | 62.683 Mbps | 43,658,256 B |
+| MPTCP | 96,305,152 | 8.804 s | 87.506 Mbps | 31,332,896 B / 33,838,459 B |
+
+Both MPTCP endpoints reported two established subflows with flags 2
+and no fallback, consistent mirrored tuples and stable BBR socket
+cookies before, during and after load. The isolated veth route and
+the two qdiscs held in both arms and both qdiscs drained. Earlier
+`t1wq` caught a private fixture bug: the second client subflow closed
+with `ECONNREFUSED` when the listener was closed after accepting the
+main MPTCP socket. `8223a0a` kept the listener open for both arms;
+both peers subsequently reported `SF_ESTABLISHED` on the second tuple.
+Do not treat the early aborts as transport throughput results.
+
+**Impairment granularity remains unproven for this A/B.** The hub's
+`delayed`/`dropped` netem events were 3,707/36 for TCP and 8,937/97 for
+MPTCP, but qdisc sent packet counters were 45,194 and 69,312. Both
+veths had verified TSO/GSO/GRO off before and after the traffic.
+The event incidence was 0.962% and 1.074%; that does not prove
+independent 1% loss per on-wire segment. This also applies to the
+previous TLS Req file pilot descriptions of packet-granular shaping:
+feature readback confirms the settings, not the sampling unit. For
+example, `t1wj` on the hub recorded 3,131 delayed events and 20,170
+sent packets. Use this A/B to prioritize a real SOCKS control, not
+as a qualified target result or a guarantee of matching loss draws.
+
+Seal SHA-256 `f3e80ee726b84af9a8ae1363d09d43dafecec8d0eab1895378799f1bff73b9ee`.
+Raw TCP/MPTCP summary SHA-256 respectively
+`62afadde0392d4656ae913a062906ba1b96bc453b7d275a8c2b0221cf7a36631` and
+`d0c122b1e823db0015659c26dd653057b0b3142b862f70d0b196d9825a82af22`.
+DNS, routing and service configuration outside the test namespaces
+were untouched. No production transport code was promoted.
