@@ -1,0 +1,42 @@
+{
+  "revision": "de769cf082b5be5c19f4d1a0c6c404a75205870f",
+  "seeds": [
+    47031
+  ],
+  "arms": [
+    "stock"
+  ],
+  "send_window_s": 8,
+  "live_observability": true,
+  "packet_trace": false,
+  "pressure_profile": {
+    "rate_mbps": 150,
+    "fifo_packets": 86,
+    "burst": "20Mbit-850ms/180Mbit-150ms",
+    "netem": "200ms RTT; independent 1% loss per direction",
+    "offer_mbps": [
+      43.0,
+      47.0
+    ]
+  },
+  "profiles": {
+    "clean": [
+      0,
+      0
+    ],
+    "delay": [
+      100,
+      0
+    ],
+    "loss": [
+      0,
+      1
+    ],
+    "both": [
+      100,
+      1
+    ]
+  },
+  "bundle_sums": "ac5c6d1463587bbb3872043b1d436c5f99379eaa3c86715105d4ee791665513f  socks-tun-fixture\nf4f94957aa30b16c998d3d35f45cdee65882464e5574c7e9237be5e453681c3e  run.py\n1197825541fd0984e00abc1493f6fa327c45454521605bebc9b145fdef4b7419  README.md\n4bac1af57dbcf92bd36cf5857d9bb7790d8408438f059f6389ea318be2c145f3  PROVENANCE\nefd7d34c576d6671de0e8922f1684243e62d78ea5f7c8f01a12b4a79d17fe075  LICENSE\n612a252f4c14b7f34076385ff7227cc9921ab7fd349990c6fd354e18160a4046  matrix-pressure-sender\na00a5b666af0d4b48fa446966f47ca700a203eb6568f1ef65a5ea5775e4a7034  soak.py\n595258e73162e2bb70ea0fa5959db6f21d0e8dbafeccf84b67f5f615e2db74f9  request_ab.py\nee2ce794fdfc595bda11f3bcdd08a7c85f625437df5039e7053aa342a30a4f11  matrix.py\n23d63c057a6bf821d49b6cc614d40b90b6e3d071fd5ea87ee024ab46aaeffbb5  matrix_report.py\n81a22ae8a2e3527d2400c444c9b3fb91e34d2ce8498c727a6c9111fba319f9f1  matrix_trace.py\n92a5c8d3e712d921a622d301f471aeacfea26cbc0998b5d5eae47f8369e6b307  matrix_pressure.py\n",
+  "pressure_sender": "legacy-write"
+}

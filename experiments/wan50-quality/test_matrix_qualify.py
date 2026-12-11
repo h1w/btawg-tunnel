@@ -21,6 +21,39 @@ def matrix_rows(seeds=(47031, 47032, 47033)):
     return [trial(mode, direction, seed) for mode in gate.MODES for seed in seeds for direction in gate.DIRECTIONS]
 
 
+def pressure_config():
+    return dict(rate_mbps=150, fifo_packets=86, burst="20Mbit-850ms/180Mbit-150ms",
+                netem="200ms RTT; independent 1% loss per direction", offer_mbps=[43.0, 47.0])
+
+
+def pressure_rows(seeds=(47031, 47032, 47033), emitter="legacy-write"):
+    rows = matrix_rows(seeds)
+    for row in rows:
+        active_seed = row["h2c_seed"] if row["direction"] == "down" else row["c2h_seed"]
+        row.update(pressure_status="verified", pressure_profile="20Mbit-850ms/180Mbit-150ms",
+                   pressure_sender=emitter, _matrix_pressure_profile=pressure_config(),
+                   pressure_seed=active_seed, pressure_c2h_seed=row["c2h_seed"],
+                   pressure_h2c_seed=row["h2c_seed"], pressure_queue_rate_mbps="150",
+                   pressure_fifo_limit_packets="86", pressure_scheduled_frames="29062",
+                   pressure_accepted_frames="29062", pressure_missed_deadline_frames="0",
+                   pressure_offered_frames="28987", pressure_received_frames="20895",
+                   pressure_offered_mbps="43.886", pressure_gross_wire_headroom_mbps="106.114",
+                   pressure_max_burst_offer_mbps="180.1", pressure_min_burst_offer_mbps="179.8",
+                   pressure_burst_windows_over_line="7", pressure_probe_burst_events="5",
+                   pressure_sender_ready_lead_ms="100", pressure_probe_ready_lead_ms="90",
+                   pressure_start_skew_ms="4.8", pressure_end_skew_ms="4.9",
+                   pressure_probe_start_skew_ms="4.8", pressure_probe_end_gap_ms="195.1",
+                   pressure_window_start_ns="1000000000", pressure_window_end_ns="9000000000",
+                   pressure_fifo_packets_delta="58000", pressure_fifo_drops_delta="1000",
+                   pressure_queues_drained="True", pressure_sample_max_gap_ms="210",
+                   pressure_c2h_sample_max_gap_ms="205", pressure_h2c_sample_max_gap_ms="210",
+                   pressure_c2h_events="60000", pressure_h2c_events="12000",
+                   pressure_c2h_netem_events="60000", pressure_c2h_netem_random_drops="600",
+                   pressure_h2c_netem_events="12000", pressure_h2c_netem_random_drops="120",
+                   netem_drained="True", ping_40_population_p95_ms="210.0")
+    return rows
+
+
 class MatrixQualificationTests(unittest.TestCase):
     def test_exact_boundaries_and_misses(self):
         results, problems = gate.assess(matrix_rows())
@@ -185,3 +218,104 @@ class MatrixQualificationTests(unittest.TestCase):
         joined, problems = gate.assess(gate.read_tsv(out))
         self.assertFalse(problems)
         self.assertEqual(len(joined), len(rows))
+
+    def test_require_pressure_accepts_a_synthetic_three_seed_cohort(self):
+        results, problems = gate.assess(pressure_rows(), require_pressure=True)
+        self.assertFalse(problems)
+        self.assertEqual(len(results), 54)
+        self.assertTrue(all(row["verdict"] == "PASS" for row in results))
+
+    def test_require_pressure_uses_population_p95_and_rejects_mixed_emitters(self):
+        rows = pressure_rows()
+        rows[0]["ping_p95_ms"] = "100"
+        rows[0]["ping_40_population_p95_ms"] = "221"
+        results, problems = gate.assess(rows, require_pressure=True)
+        self.assertTrue(problems)
+        self.assertIn("loaded ping p95 above 220 ms", results[0]["reason"])
+        rows = pressure_rows()
+        rows[0]["pressure_sender"] = "linux-sendmmsg-msg-dontwait"
+        _, problems = gate.assess(rows, require_pressure=True)
+        self.assertTrue(any("mix multiple pressure emitters" in issue for issue in problems))
+
+    def test_require_pressure_accepts_38_reply_rank_38_population_p95(self):
+        rows = pressure_rows()
+        rows[0].update(ping_received="38", ping_missed_pct="5.000", ping_40_population_p95_ms="220")
+        rows[0]["ping_p95_ms"] = ""
+        results, problems = gate.assess(rows, require_pressure=True)
+        self.assertFalse(problems)
+        self.assertEqual(results[0]["verdict"], "PASS")
+        rows[0]["ping_40_population_p95_ms"] = "220.001"
+        results, problems = gate.assess(rows, require_pressure=True)
+        self.assertTrue(problems)
+        self.assertIn("loaded ping p95 above 220 ms", results[0]["reason"])
+
+    def test_require_pressure_allows_coherent_nonzero_sender_misses(self):
+        rows = pressure_rows()
+        rows[0].update(pressure_accepted_frames="28725", pressure_missed_deadline_frames="337",
+                       pressure_offered_frames="28650", pressure_received_frames="20800",
+                       pressure_offered_mbps="43.376", pressure_gross_wire_headroom_mbps="106.624")
+        results, problems = gate.assess(rows, require_pressure=True)
+        self.assertFalse(problems)
+        self.assertEqual(results[0]["verdict"], "PASS")
+
+    def test_require_pressure_rejects_missing_overlap_shaping_and_bad_seed_evidence(self):
+        mutations = [
+            ({"pressure_status": "not-requested"}, "verified in-transfer queue-pressure"),
+            ({"pressure_fifo_drops_delta": "0"}, "in-window bottleneck FIFO drops"),
+            ({"pressure_window_end_ns": "8999999999"}, "exact 8-second sender window"),
+            ({"pressure_profile": "20Mbit/20Mbit"}, "pressure profile"),
+            ({"pressure_missed_deadline_frames": "1", "pressure_scheduled_frames": "29062",
+              "pressure_accepted_frames": "29062"}, "missed pressure frames"),
+            ({"pressure_h2c_seed": "999"}, "seed/event accounting"),
+            ({"pressure_h2c_netem_events": "0"}, "independent seeded netem"),
+            ({"pressure_queues_drained": "False"}, "drain"),
+        ]
+        for update, expected in mutations:
+            with self.subTest(update=update):
+                rows = pressure_rows()
+                rows[0].update(update)
+                results, problems = gate.assess(rows, require_pressure=True)
+                self.assertTrue(problems)
+                self.assertIn(expected, results[0]["reason"])
+
+    def test_t252_is_a_real_pressure_pass_but_speed_and_full_population_negative_control(self):
+        root = Path(__file__).parent / "testdata" / "t252-pressure"
+        for emitter in ("legacy", "sendmmsg"):
+            with self.subTest(emitter=emitter):
+                path = root / emitter / "summary.tsv"
+                provenance = (root / emitter / "PROVENANCE").read_text()
+                self.assertIn("matrix_source_revision=5648d5e8735d3f7dcf9d74a74d21d555821a5430", provenance)
+                self.assertIn("production_revision=de769cf082b5be5c19f4d1a0c6c404a75205870f", provenance)
+                rows = gate.read_summary(path, require_pressure=True)
+                self.assertEqual({row["_matrix_pressure_sender"] for row in rows},
+                                 {"legacy-write" if emitter == "legacy" else "linux-sendmmsg-msg-dontwait"})
+                results, problems = gate.assess(rows, require_pressure=True)
+                self.assertTrue(problems)
+                self.assertTrue(all("verified goodput below 50 Mbps" in row["reason"] for row in results))
+                self.assertTrue(all("pressure workload" not in row["reason"] for row in results))
+                self.assertTrue(all(row["pressure_missed_deadline_frames"] == "0" for row in results))
+                self.assertTrue(any("timeout-censored" in row["reason"] for row in results))
+
+    def test_require_pressure_loads_and_pins_manifest_emitter_and_profile(self):
+        root = Path(__file__).parent / "testdata" / "t252-pressure" / "legacy"
+        rows = gate.read_summary(root / "summary.tsv", require_pressure=True)
+        self.assertEqual({row["_matrix_pressure_sender"] for row in rows}, {"legacy-write"})
+        self.assertTrue(all(row["_matrix_pressure_profile"] == gate.PRESSURE_PROFILE for row in rows))
+        with TemporaryDirectory() as output:
+            path = Path(output) / "summary.tsv"
+            with (root / "summary.tsv").open(newline="") as source:
+                raw_rows = list(csv.DictReader(source, delimiter="\t"))
+            for row in raw_rows:
+                row["fixture_sha256"] = "ac5c6d1463587bbb3872043b1d436c5f99379eaa3c86715105d4ee791665513f"
+            with path.open("w", newline="") as destination:
+                writer = csv.DictWriter(destination, list(raw_rows[0]), delimiter="\t")
+                writer.writeheader()
+                writer.writerows(raw_rows)
+            with self.assertRaisesRegex(FileNotFoundError, "matrix-config.json"):
+                gate.read_summary(path, require_pressure=True)
+            config = json.loads((root / "matrix-config.json").read_text())
+            config["bundle_sums"] = config["bundle_sums"].replace(
+                "ac5c6d1463587bbb3872043b1d436c5f99379eaa3c86715105d4ee791665513f", "0" * 64)
+            path.with_name("matrix-config.json").write_text(json.dumps(config))
+            with self.assertRaisesRegex(ValueError, "fixture digest"):
+                gate.read_summary(path, require_pressure=True)

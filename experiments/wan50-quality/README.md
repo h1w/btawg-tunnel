@@ -118,3 +118,38 @@ receipt digests and logical source labels. Every source manifest listed
 the same Linux amd64 fixture SHA-256 recorded in `findings.json`.
 No raw logs, capture payloads, machine paths, runtime changes or bundles
 are part of this record.
+
+## Optional FIFO pressure qualification
+
+The legacy command above does not require pressure fields and retains its
+existing checks. To require the fixed, measured private FIFO-pressure
+workload, pass `--require-pressure` and provide each raw summary with its
+adjacent `matrix-config.json`:
+
+```sh
+python3 matrix_qualify.py --require-pressure pressure-run/summary.tsv
+```
+
+This mode pins the manifest profile to 150 Mbps HTB, an 86-packet FIFO, the
+20Mbit/850ms + 180Mbit/150ms waveform, 200 ms RTT and independently seeded
+1% loss in each direction. It also requires one emitter and one profile for
+the whole cohort, the actual eight-second sender monotonic window, ready
+competitor/probe, in-window over-line offers, positive sampled FIFO overflow,
+drain/readback, matching directional seeds and netem events, and the 43–47
+Mbps competitor offer with at least 50 Mbps *gross wire* headroom. The offer
+and receive frame counters are the runner's values counted inside the sender
+window; the audit does not infer them from process lifetime. Sender misses
+are allowed when accepted + missed equals the scheduled frame count. Goodput
+still uses the verified application receipt and must reach 50 Mbps.
+
+Pressure p95 uses the runner's full-40 population field, not reply-only p95.
+It requires 40 scheduled probes and at least 38 replies; with 38–40 replies
+the runner's rank-38 p95 must be at most 220 ms. Fewer replies are marked
+timeout-censored and fail. The checked-in `testdata/t252-pressure` files are
+byte-for-byte copies of the two t252 raw summaries, configs and provenance.
+Their relative artifact labels and provenance bytes are preserved; the copied
+files contain no machine-local absolute paths, and no raw logs are included.
+Both emitters pass the pressure-witness checks but remain negative controls:
+their verified application goodput is below 50 Mbps, and some rows have
+censored p95. They are not qualification results or evidence for transport
+candidates.

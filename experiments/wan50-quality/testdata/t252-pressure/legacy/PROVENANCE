@@ -1,0 +1,48 @@
+production_revision=de769cf082b5be5c19f4d1a0c6c404a75205870f
+architecture=amd64
+production_source=unmodified-archive
+production_wan_hooks=1
+matrix_source_revision=5648d5e8735d3f7dcf9d74a74d21d555821a5430
+matrix_source_dirty=0
+	path	bittorrent-tunnel/btawg/cmd/socks-tun-fixture
+	mod	bittorrent-tunnel/btawg	(devel)	
+	dep	github.com/alecthomas/atomic	v0.1.0-alpha2	h1:dqwXmax66gXvHhsOS4pGPZKqYOlTkapELkLb3MNdlH8=
+	dep	github.com/amnezia-vpn/amneziawg-go/v3	v3.1.20261116	h1:/LZYudfChLgd1qmfKR9gaNg1z4xBW9hyS+Ij0MJNVzo=
+	dep	github.com/anacrolix/chansync	v0.3.0	h1:lRu9tbeuw3wl+PhMu/r+JJCRu5ArFXIluOgdF0ao6/U=
+	dep	github.com/anacrolix/dht/v2	v2.24.0	h1:qKIZKmJjW0y/LoqeMPPQ99JBy3Op15voFZrR7OpeOh8=
+	dep	github.com/anacrolix/generics	v0.0.0-20230816105729-c755655aee45	h1:Kmcl3I9K2+5AdnnR7hvrnVT0TLeFWWMa9bxnm55aVIg=
+	dep	github.com/anacrolix/go-utp	v0.0.0-00010101000000-000000000000
+	=>	./third_party/go-utp	(devel)	
+	
+	dep	github.com/anacrolix/log	v0.15.2	h1:LTSf5Wm6Q4GNWPFMBP7NPYV6UBVZzZLKckL+/Lj72Oo=
+	dep	github.com/anacrolix/missinggo	v1.3.0	h1:06HlMsudotL7BAELRZs0yDZ4yVXsHXGi323QBjAVASw=
+	dep	github.com/anacrolix/missinggo/perf	v1.0.0	h1:7ZOGYziGEBytW49+KmYGTaNfnwUqP1HBsy6BqESAJVw=
+	dep	github.com/anacrolix/missinggo/v2	v2.10.0	h1:pg0iO4Z/UhP2MAnmGcaMtp5ZP9kyWsusENWN9aolrkY=
+	dep	github.com/anacrolix/multiless	v0.3.1-0.20221221005021-2d12701f83f7	h1:lOtCD+LzoD1g7bowhYJNR++uV+FyY5bTZXKwnPex9S8=
+	dep	github.com/anacrolix/stm	v0.5.0	h1:9df1KBpttF0TzLgDq51Z+TEabZKMythqgx89f1FQJt8=
+	dep	github.com/anacrolix/sync	v0.4.0	h1:T+MdO/u87ir/ijWsTFsPYw5jVm0SMm4kVpg8t4KF38o=
+	dep	github.com/anacrolix/torrent	v1.48.1-0.20230103142631-c20f73d53e9f	h1:5fPzkRgj1BFYzQinFQqilCPM9A/EuPUXzSC3utjMVGc=
+	dep	github.com/benbjohnson/immutable	v0.4.1-0.20221220213129-8932b999621d	h1:2qVb9bsAMtmAfnxXltm+6eBzrrS7SZ52c3SedsulaMI=
+	dep	github.com/bradfitz/iter	v0.0.0-20191230175014-e8f45d346db8	h1:GKTyiRCL6zVf5wWaqKnf+7Qs6GbEPfd4iMOitWzXJx8=
+	dep	github.com/coreos/go-systemd/v22	v22.5.0	h1:RrqgGjYQKalulkV8NGVIfkXQf6YYmOyiJKk8iXXhfZs=
+	dep	github.com/edsrzf/mmap-go	v1.1.0	h1:6EUwBLQ/Mcr1EYLE4Tn1VdW1A4ckqCQWZBw8Hr0kjpQ=
+	dep	github.com/google/btree	v1.1.3	h1:CVpQJjYgC4VbzxeGVHfvZrv1ctoYCAI8vbl07Fcxlyg=
+	dep	github.com/grindlemire/go-tui	v0.24.0	h1:TlpC54N7ez/RwWNPffjZoIBLDMG0JC8P1QduP3qKYi8=
+	dep	github.com/huandu/xstrings	v1.3.2	h1:L18LIDzqlW6xN2rEkpdV8+oL/IXWJ1APd+vsdYy4Wdw=
+	dep	github.com/rs/dnscache	v0.0.0-20211102005908-e0241e321417	h1:Lt9DzQALzHoDwMBGJ6v8ObDPR0dzr2a6sXTB1Fq7IHs=
+	dep	go.etcd.io/bbolt	v1.5.0	h1:S7GAl7Fxv12yohbwFfIbQCGDWbQbtDGPET4P/bD4lxU=
+	dep	golang.org/x/crypto	v0.59.0	h1:xS2jhqYbzNrpvkWP2YTDf4TJwBy3ykR03i8vFDxEc7c=
+	dep	golang.org/x/exp	v0.0.0-20240823005443-9b4947da3948	h1:kx6Ds3MlpiUHKj7syVnbp57++8WpuKPcR5yjLBjvLEA=
+	dep	golang.org/x/net	v0.62.0	h1:18ELalfM5+XNRwzM2nYqXsZQ9ByS1uhj2O/U7+5jqRY=
+	dep	golang.org/x/sync	v0.20.0	h1:e0PTpb7pjO8GAtTs2dQ6jYa5BWYlMuX047Dco/pItO4=
+	dep	golang.org/x/sys	v0.50.0	h1:dkKZEFTEKaLr1sjhs0WiKqoi8Jj5nHbS3Njmx1UoMJs=
+	dep	golang.org/x/time	v0.9.0	h1:EsRrnYcQiGH+5FfbgvV4AP7qEZstoyrHB0DzarOQ4ZY=
+	dep	gvisor.dev/gvisor	v0.0.0-20231202080848-1f7806d17489	h1:ze1vwAdliUAr68RQ5NtufWaXaOg8WUO2OACzEV+TNdE=
+	build	-buildmode=exe
+	build	-compiler=gc
+	build	-trimpath=true
+	build	CGO_ENABLED=0
+	build	GOARCH=amd64
+	build	GOEXPERIMENT=nodwarf5
+	build	GOOS=linux
+	build	GOAMD64=v1
