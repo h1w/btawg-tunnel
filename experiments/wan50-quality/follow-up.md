@@ -1159,3 +1159,37 @@ flow, WAN rate or qualification result.
 
 Fixture binary SHA-256 `0a40f0a8fd4034096a8811cefaca02d995ce590e035739e80bfc82b75b195dd0`.
 Raw `witness-race.log` SHA-256 `0b9d3ae434d9db58df936782ad36625be93a18159de07d2e031c2e084d11a71c`.
+
+## AWG Ext/TCP outgoing TUN bursts reach the engine's full queue
+
+The repaired `f372eb5` observer's cold stock download at 200 ms RTT
+and no injected WAN loss verified 63,594,616 B at 60.846 Mbps, with
+loaded p95 242 ms and 39/40 pings. The hub engine admitted 49,126 of
+51,200 in-window offers and recorded 2,074 full-queue drops. Meanwhile
+the interface's sampled qdisc backlog and cumulative drops were zero.
+
+The tap missed the start of the body gate, so the complete timing
+trace is censored. Two later covered pressure bins had exact aggregate
+tap/engine population agreement: 181 outgoing objects for 1,947
+estimated segments and 517 full-queue drops, and 103 objects for 1,101
+estimated segments and 508 drops. The tap recorded up to 50 segments
+per object, but the maxima in these two bins were 11 and 12. This
+supports checking sustained producer burst and consumer service
+together. It does not identify which individual segment dropped or
+prove that a smaller GSO batch alone would solve the queue.
+
+Observer seal SHA-256 `2d775b4f6104d9f5d1e399a6969f6dc415c0c1d708fa9ed1c96c143cffc97146`.
+Raw `htun-evidence.json` SHA-256 `108beb75092a22773f8688477f90c89f8c7e210ecb65d2fd08d312b48acc976d`.
+Raw `result.json` SHA-256 `8dda17e1960465c55d549ee0ec5a8f553983ccf5004a9c0410cc8a017a16b1d1`.
+
+## Bounded µTP debit fails repeated-loss replay
+
+Offline-only `c6d1681` reproduced the stock repair-pressure cut
+from 2,097,152 to 1,048,576 B after 12 authenticated repairs among
+1,024 originals. Grading the debit using independent low-queue RTT
+evidence protected one window, but not sustained service. Cold 1%
+replays stayed below 1.11 Mbps offered useful payload and warm
+replays below 0.85 Mbps in their final eight seconds. During the
+modeled capacity contraction, the second flow got 22.4% of its
+isolated service over the first 400 ms in both arms. These are replay
+bounds, not WAN measurements. The candidate stays out of live builds.
