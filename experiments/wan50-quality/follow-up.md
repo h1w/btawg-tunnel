@@ -3109,3 +3109,28 @@ localize a drop to a particular UDP socket.
 Raw down/up `result.json` SHA-256
 `454ab83f30507146f2116a04244cb7e3d97558c3992e30af502ba8c9cec4b18f`
 and `b9f90f46f1bef8e0c29cb6100833291d941cd3886d18b01dea11ebd5609f5380`.
+
+### Native AWG under pressure can meet the p95 bound and still fail goodput
+
+The locked `t23s` stock native download repeated the exact
+`de769cf` fixture, `d64ea04` observer, 150 Mbps / 86-frame
+FIFO, 47031/147031 profile and eight-second sender gate.
+It verified 21,346,324 bytes at **18.765 Mbps**, with **207.589 ms
+scheduled-population ICMP p95** and 39/40 replies. The 38th
+scheduled order statistic is observable with one missing
+reply. Pressure and drain verified: 43.892 Mbps accepted
+competitor offer, five probes in bursts, 5,205 overlapped
+FIFO drops and separate 77/548 directional netem drops.
+This shows one seed can be close to the RTT floor while
+still losing most of the required useful throughput.
+
+The optional `origin-bbr` arm did not execute: the CLI
+permits that one-factor arm only on AWG Ext/TCP down. It
+would not be a new native treatment anyway. The native
+origin socket shows CUBIC at accept, then the fixture's
+direct-download branch sets BBR before the actual sender
+gate. All 16 live origin samples attest BBR in this repeat.
+Do not treat the default or at-connect CC fields as the
+actual algorithm used during the body. Raw stock
+`result.json` SHA-256
+`c49f1a2f7240235da82a076b8993d50bff310538d9ff286e16e680737cafd386`.
