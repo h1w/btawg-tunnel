@@ -6,6 +6,38 @@ missed-ping counts. All rows use production base `de769cf`, an 8-second send
 window and the combined 200 ms RTT / 1% profile. The TCP and uTP diagnostic
 overlays are not qualification inputs.
 
+## Current stock pressure matrix at one seed
+
+Exact `de769cf`, seeds 47031/147031, eight-second sender gate,
+200 ms RTT plus nominal 1% independent loss on each leg, and a
+deliberately overflowing 150 Mbps / 86-frame queue. All rows except
+native AWG use real SOCKS5. These are separate host runs,
+not a simultaneous or multi-seed comparison. Numeric transfer
+rates are SHA-verified elapsed goodput including drain; p95 is
+for the scheduled loaded ICMP population.
+
+| Mode | Download Mbps / p95 | Upload Mbps / p95 | Evidence down / up |
+|---|---:|---:|---|
+| Native AWG (direct) | 18.765 / 207.589 ms | 30.988 / censored (36/40) | `t23s` / `t23t` |
+| AWG Ext/TCP | 4.541 / 584.795 ms | 26.798 / 2,182.195 ms | `t240` stock / `t22x` |
+| AWG Req/TCP | 2.223 / 762.764 ms | 13.033 / 995.717 ms | `t231` / `t230` |
+| TLS Ext/TCP | 3.576 / 571.830 ms | 16.140 / 846.624 ms | `t23x` |
+| TLS Req/TCP | 2.924 / 616.393 ms | 11.836 / 1,171.774 ms | `t23c` |
+| AWG Ext/µTP | 0.505 / censored (37/40) | No receipt / censored (19/40) | `t23p` |
+| AWG Req/µTP | 0.384 / censored (32/40) | No receipt / censored (20/40) | `t241` |
+| TLS Ext/µTP | 0.705 / censored (37/40) | No receipt / censored (20/40) | `t24g` / `t241` |
+| TLS Req/µTP | 0.416 / censored (31/40) | No receipt / censored (19/40) | `t241` |
+
+No receipt means a timed-out attempt, not zero Mbps or validated
+upload pressure. Censored means the 38th RTT of the 40 scheduled
+probes cannot be measured from the returned replies. Neither means
+the cell passes. No chain clears both directional speed and p95
+requirements. See the [earlier exact matrix](exact-matrix.tsv) for the
+clean, delay-only, loss-only and combined conditions **without** the
+dedicated queue-pressure waveform.
+
+## Earlier diagnostics
+
 - **Native AWG uplink, client TUN fq.** Both arms in all three pairs
   (47031–33) met the directional targets, at 64.350–67.571 verified Mbps
   and 201–203 ms loaded p95. Stock's earlier tail did not recur. No stable
@@ -3455,3 +3487,31 @@ speed improvement.
 
 Raw `result.json` SHA-256
 `a8ca08dd4fcccbaa7a2a236228341a8cf0fc7e961a0a271ca66c347e6ba1f265`.
+
+### Earlier AWG Ext/TCP cap removal is a useful negative control
+
+The archived `bf5537d` guarded relay pair used AWG
+Ext/TCP download, a 30-second source window, seed
+47031/147031, 200 ms RTT and 1% in each direction without
+the current dedicated burst-competitor profile. It kept the
+hub relay path, its BBR, its effective 8 MiB send buffer and
+the CUBIC origin identical. Only the lab treatment omitted
+the relay pacing sampler. The stock socket sat at the
+262,144 B/s limit in 49 of 61 samples, whereas the
+treatment's limit stayed unlimited in all 43 samples.
+
+The capped relay timed out without a verified receipt
+and had 498 ms loaded ICMP p95. The uncapped relay
+completed SHA at **6.485 Mbps** and **560 ms p95**.
+Both returned 150/150 probes and had no hub engine drops.
+This proves the explicit cap impeded that AWG relay, but
+removing it did not solve either the throughput or latency
+target. The separate routed-NAT control in that lab
+verified 19.196 Mbps, so do not adopt uncapped guarded
+relay as a replacement. Keep the pending TLS Ext real-TUN
+cap A/B as a separate narrow test and use the readout to
+choose a recovery policy, not to justify a global bypass.
+
+Raw capped/uncapped summary SHA-256
+`c42c0f02ac1fa83d90051b4a69fc6bd1b2edb36d281fc658bdec13000139cbc4`
+and `ca437a2580b5eb925ea3fcd5cd16f0ecd5f2a6d8f96d16d90ff2a26a9f8c86f5`.
