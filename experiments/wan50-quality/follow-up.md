@@ -2358,3 +2358,39 @@ Fixture SHA-256 `524095adf92ec4940344af6bea8463f0ed9da83c96fcf6863ca5560eca5f41e
 Raw 47031 and 47033 logs respectively
 `9b8f9ded3f02f4d89ff1ec8416fc70a6c516af619973aa4141444d99fc4f80c8`
 and `3b4a037600cdf64df990f48e04e1517e94c0123a943a6b0a922c83e33b089feb`.
+
+### Queue-pressure evidence is separate from the random-loss matrix
+
+Rechecked all 18 combined-profile direction rows in `exact-matrix.tsv`.
+Only one records a nonzero hub engine queue-drop delta (TLS Req/TCP
+down, six drops). The other 17 do not have a recorded engine drop.
+Four of those rows failed at the receive receipt. Neither zero hub
+engine drops nor netem drain proves no other queue backed up. The
+matrix has no separately verified overlapping competitor or rate-
+limited overflow phase, so it cannot certify performance under overflow.
+
+Replayed `b370154` standalone SOCKS AQM raw scores byte-for-byte with
+its archived reducer. Under 200 ms RTT and 1% in each direction the
+fixture attests a separate 100 Mbps HTB bottleneck, 86-frame leaf and
+43–47 Mbps matched bursty UDP offer. In the six matched arms there
+were 19,253–25,432 actual congestion-leaf drops and 0.963–1.008%
+forward netem losses. These are counts at different stages, not an
+additive loss percentage. The governing HTB overlimit counter is not
+a drop counter. The link still carried 65.04–85.30 Mbps over the
+loaded interval, so single bursts can overflow without continuous
+saturation.
+
+The two matched fixed-buffer FIFO uploads did 49.19–49.88 Mbps,
+compared with 46.52–46.72 for FQ-CoDel. ICMP p99 was 210–211 → 200 ms.
+That is evidence of a latency/throughput tradeoff in standalone
+SOCKS, not a loaded p95 or tunnel qualification. The comparison
+needs no relaxed gate. The portable piece is the disjoint bottleneck
+and netem accounting plus a separately measured overlap workload.
+A tunnel trial must keep its actual SOCKS/carrier path and verified
+receipts, prove congestion in the scored window, and ensure the
+chosen capacity and competitor do not mechanically cap the tested
+flow below target. Do not copy the historical scores into the matrix.
+
+Matrix SHA-256 `2b179fdc2468fb19fc342454a66e7623a64d0ec56314ddb861085789ce43d560`.
+Reproduced standalone scores SHA-256
+`db3fa4d14675bdce5f4aef7be8c2525a1407b034ca9bbe980f20ac4728285842`.
