@@ -2241,3 +2241,54 @@ of long-running production disconnects and not a throughput result.
 
 Independent raw log SHA-256
 `bdeab41555d9baf468ff45c9603fe9857f6fc4bc2ab8e64cb8e05a35bffa719e`.
+
+#### Post-authentication Req credit ramp improves bulk, not loaded p95
+
+Sealed `02557de` with stock fitted 12,288 from attach versus 2,048
+and a one-time local authenticated expansion to 12,288. No wire
+changes or shared ready event. The existing REQUEST writer fully
+submitted all 10,240 additional credits per role before app traffic
+in both treatment runs; local auth-ready through submission took
+19.7–24.4 ms. This is socket submission, not remote credit arrival.
+
+Both cold down pairs (`t1yt` and `t1yw`, order reversed at 47033)
+passed SHA/EOF, all 40 shared-stream probes, all phase/credit checks
+and both netem drain guards at 200 ms RTT and 1% in each direction.
+
+| Seed | Active down, stock → ramp | Cold down, stock → ramp | Same-stream p95, stock → ramp | SOCKS ready, stock → ramp |
+|---|---:|---:|---:|---:|
+| 47031/147031 | 54.182 → 59.834 Mbps | 41.330 → 44.353 Mbps | 1,555.261 → 1,599.954 ms | 2,415.328 → 2,580.748 ms |
+| 47033/147033 | 51.921 → 60.113 Mbps | 39.087 → 46.662 Mbps | 1,474.421 → 1,331.562 ms | 3,110.117 → 2,033.358 ms |
+
+Zero hub waits for an empty credit queue in either ramp run. The
+client TLS call fell from 1,500 to 687 ms and from 1,163 to 617 ms,
+but its metadata call rose from 204 to 1,188 ms and 203 to 711 ms.
+That suggests testing the same asynchronous grant at the local
+metadata-ready edge, not claiming the extra REQUESTs caused the
+whole delay. Setup brackets alone cannot exclude changed losses or
+sender scheduling. The p95 gain did not repeat, cold throughput
+remained below 50 Mbps, and upload was not run on this change. Not
+a qualification or production candidate.
+
+Fixture SHA-256 `633319815e3bb194a9b09ab0e27eae73bbc75b31186b7184606da5adc710888e`.
+Raw 47031 and 47033 logs respectively
+`0d690a9e9e2770dbfb57f352ea5170cbdadd63c3904ef006c536cced6a47c009`
+and `79b3d1888d3960bac6a5c51ebd1454c025b6fe891510acc696b60ffa2aa0fc0d`.
+
+### A direct Ext TLS byte lab reached unshaped application wiring
+
+Sealed `e448c44b1304e0501ffd264b90628db0ef372d09` uses baseline Ext
+and pinned TLS with the same SOCKS app. A uses real TUN and an inner
+TCP connection; B uses the same Ext transport without either. This
+is lab-selected after auth, not stock daemon dispatch. The offline
+and private denial/ownership controls passed. All four private
+loopback eight-second arms verified SHA/EOF and 40 app probes.
+The pair deliberately failed qualification when B download sampled
+origin notsent at 4,197,664 B, 3,360 B over the unchanged 4 MiB limit.
+Neither the loopback goodput nor same-stream app p95 qualifies a WAN
+row. Preserve the guard in the next shaped direction-by-direction
+comparison. No shaper or deployed mode changed in this revision.
+
+Fixture SHA-256 `0694df092d78be55507243b0c84f0943cc7b23fbcb0aa5da558e446889ab0370`.
+Raw private pair SHA-256
+`37b8de1ef1c311bf04c2481a310deeee3e3f7c8124e410ea858f758025ca1b5d`.
