@@ -2702,3 +2702,38 @@ does not identify the particular stage holding those replies.
 Fixture and summary SHA-256 respectively
 `a23beaaf1dc6b86d741a8818b3436e679825d4b228e6004c7e02f3fccf22b929`
 and `75397a324c440f6895c02bb361cf62521279059c6a02fbc90dd1cde52a034b25`.
+
+### µTP cold loss repeatedly cuts flight before any local overflow
+
+Independently replayed the pinned offline `3abbe5f17558ff5b17cd588eb8d3d42d61b0452d`
+in `t21t`. This ledger uses ordered bytes in the exact eight-second
+window, not the larger bytes-after-drain total, and a separate competitor
+loss ordinal. It must not be pooled with the earlier `7647b47` or
+`6f24b65` cohorts. Real vendored µTP sender and receiver share 72 Mbps
+finite serializers with an 8 Mbps peer and a 50.4 Mbps offered DATA cadence.
+
+| Independent forward/reverse seed | Stock ordered Mbps | Existing test-only growth arm ordered Mbps | Stock SACK / RTO cuts | Stock FIFO maximum |
+|---|---:|---:|---:|---:|
+| No random loss | 39.027 | 39.157 | 0 / 0 | 145 µs |
+| 47031 / 147031 | 1.176 | 1.299 | 7 / 0 | 249 µs |
+| 47077 / 147077 | 1.319 | 1.593 | 8 / 0 | 157 µs |
+
+No DATA was rejected by the FIFO in any of these rows. Both seeded
+stock arms took a SACK cut in the bin following the first DATA
+erasure, then repeatedly cut flight before it could fill. On seed
+47031 the window ended successive cut bins at 58,886, 35,324, and
+19,360 bytes.
+Stock no-fault delivered the full offered cadence in the settled
+200 ms bins. The bad seeded rate is consistent with recurrent native
+window cuts and RTT-spaced refills, not a local FIFO bottleneck or a
+single prefix-retry stall. This is a causal lead in the offline
+transport fixture, not a proof about all production carriers.
+
+Use the raw `TestRCColdLowRateDiagnostic` rows for the growth values:
+the 47077 growth arm read 1,592,640 B in the active window and
+1,624,140 B after drain. The separate extra-retry test read 1,369,620 B.
+The growth arm still misses 50 Mbps by a wide margin and depends on
+fixture oracles. A recovery candidate must use sender-observable
+signals and preserve service to the competing flow under real queue
+pressure before any product integration. Independent replay log SHA-256
+`d25350a7abbea56a65bbdc7e9741e94dd16389189eeeeb5aa045648816549622`.
