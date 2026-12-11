@@ -127,3 +127,26 @@ combined samples while the origin sender had data queued. Changing only
 the controlled origin from CUBIC to BBR is a useful diagnostic for the
 inner ramp. It cannot change a remote Internet origin and would not by
 itself remove the observed outer delivery stall.
+
+## Controlled origin CUBIC versus BBR
+
+One cold `ec47c7f` pair used the same archived stock fixture and
+the same single real SOCKS/TUN/NAT AWG Req/TCP download with an
+8-second sending window. It kept the combined 200 ms RTT / 1% loss
+profile, both direction seeds, carrier sockets, and framing. Only the
+private origin's TCP congestion control changed. Both treatments were
+checked on the actual accepted origin socket at connection time and
+through 15 live samples each.
+
+| Accepted origin CC | Verified bytes | Goodput, Mbps | Loaded p95 / max, ms | Replies |
+| --- | ---: | ---: | ---: | ---: |
+| CUBIC | 1,948,836 | 1.730 | 667 / 700 | 40/40 |
+| BBR | 11,471,976 | 9.814 | 601 / 837 | 40/40 |
+
+Both SHA receipts verified, netem drained, and no socket replacement
+or hub engine queue drops were recorded. The result supports an inner
+sender ramp limit in addition to the prior outer release stall. It does
+not remove the outer stall or pass either joint performance gate. BBR
+raised the observed maximum ping despite a lower p95. This diagnostic
+does not control arbitrary remote destinations. Raw pair SHA-256
+`b3f18f27d35b155637eb69d6b940a71be22839c56606c89cd0087f8517ba3124`.
