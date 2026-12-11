@@ -584,3 +584,22 @@ Manifest SHA-256 `fb11e98660b06e7d729f3f55d6bbc19b5bae7ee308f4c454c41580614b18f1
 Fixture binary SHA-256 `a150c4ecf5299575daecb9e91b3378c05b2db7f7d2bf60e7505f6f67039e8dc3`.
 Raw `summary.tsv` SHA-256 `d8a97d8e1fb44ac0a45f987f3fc1458acc2320d1b51364003f83b783d207119a`.
 Raw `tls-relay-pair.json` SHA-256 `b4c0f14be4d53a7e59fd6e2f5624cdab9427f02fc736174f37e8a840bba88e54`.
+
+## The µTP ACK ledger reaches target flight in a capacity control
+
+Archive proof `7fccb8a` extended the exact stock socket-free harness to
+1,280 slots for outstanding and unreclaimed records. With 1,024 slots
+in the initial stock congestion window, the event-clock test emitted
+1,290,240 useful µTP bytes in 192 ms, charging 1,596,928 IPv4/UDP bytes
+to the forward budget. That is about 61.9 Mbps of forward wire capacity
+per 50 Mbps of µTP payload before retries, reverse traffic or upper
+framing. Twelve repaired slots used 13 bytes of sparse ACK provenance.
+
+The test lost an ACK, checkpoint and floor echo. It exercised the cap
+with 1,024 retired and 256 still outstanding slots and only reopened
+admission after an authenticated echo. A separate case expired all 64
+held pre-manifest records without holding an unrelated stock flow or
+granting ACK credit. The next witness needs actual socket startup and
+authenticated parsing across many blocks. Initializing the test window
+at 1,024 slots proves capacity, not that µTP grows that window on a
+cold, lossy path or delivers 50 Mbps through SOCKS.
