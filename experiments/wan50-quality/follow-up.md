@@ -3840,9 +3840,14 @@ is transfer framing, not credited as useful goodput.
 These are full captured-transfer boundary timestamps, not
 loaded ping p95 or physical one-way transmit time. In 16
 in-window samples, client outer BBR's smoothed RTT was
-201.462 ms median, 209.698 ms max; its unsent bytes were
-179,812 median, 1,684,476 max. Client inner Reno held
-6,133,000 unsent bytes median, 8,141,640 max. These
+201.462 ms median, 209.698 ms max. The sampler emitted
+an unsent field for 10/16 samples on each client socket.
+The reported values' nearest-rank p50/max were
+179,812/1,684,476 B on the outer socket and
+6,133,000/8,141,640 B on the inner Reno socket.
+These p50s are conditional on the field being present.
+The hub WAN receive queue read back zero in 16/16 samples.
+These
 concurrent observations rule out the short hub-to-origin
 leg as the dominant delay for those byte ranges. They do
 not identify how much of the TUN-to-TUN span was local
