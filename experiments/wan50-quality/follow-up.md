@@ -2798,3 +2798,46 @@ specific TCP segment held any given echo.
 
 Fixture SHA-256 `410ad63db5a3ad156ce68dff55b64fd440724f0d86f3de18c29097d359a0bdc3`.
 Raw shaped log SHA-256 `fd4cbe2cef3eab54f93ee585c1f83fb0d15d7034fa670405d83c5d58981f6087`.
+
+### Real underlay probes work while the 150 Mbps test bottleneck overflows
+
+Independent routed preflight `t22d` verified the stable helper
+hashes below. Uses the private client ping group permission and six
+permanent WAN adjacencies, not an external network or host setting.
+Both idle routes replied 4/4 at 200.16–200.39 ms. Under concurrent
+competitor and both seeded netem legs, the timed client-side underlay
+probe sent 40 pings and received 39, with reply-only p95 206.670 ms.
+There were 1,486 in-window FIFO drops between the first and last
+snapshots; netem separately counted 270/1 drops up/down and both
+legs drained. No TUN, SOCKS or bulk application ran.
+
+This proves the probe, queue and shaper can run concurrently in
+the test topology. It does not show the tunnel can carry 50 Mbps or
+preserve that p95. A 200 ms probe train can align with the same quiet
+part of each 1-second competitor cycle, so the final pressure
+qualification must record actual probe coverage across bursts.
+Matrix/helper SHA-256 respectively
+`2d1c92310d09a4d7a9cdc385fe417dbf9cf818a48f0d16b7daa55c9955234ad9`
+and `3abc0cc1a0fcaa239b32a46a0de89565f8d2b9319adbf6ea0f22ef12ec6d27ac`.
+
+### Sender-only µTP post-cut growth does not close the rate gap
+
+Independent archived race replay `t22g` verified
+`79de16744791d1ebe7b6b6f42646ef9b8334bf38`. The test-only rule uses
+new cumulative DATA acknowledgements and RTT after a stock SACK
+cut, without changing native repair, timeout or wire format.
+The eight-second receiver-ordered rates rose from 1.176 to
+2.220 Mbps and 1.319 to 2.075 Mbps on the two seeded 1% loss pairs,
+with identical peer delivery and no local queue drops in either
+pair. Different foreground send counts can shift the seeded erasures.
+
+The no-fault control stayed at 39.027 Mbps. In the oversized-peer
+queue blackout and the forced double-erasure prefix control, the
+rule added no window and changed neither useful nor peer bytes.
+Do not treat the blackout as proof of fairness with continuing
+ACK progress and capacity for 50 Mbps. This rejects the candidate
+as a rate fix, not all recovery strategies. Next isolate congestion
+feedback versus repeated stock cuts under a capacity-provisioned
+pressure control while retaining native repair correctness.
+Independent replay log SHA-256
+`07cb08c9e2872518456d96bb795c75975e8b9e68950d7ffbbd2081ceb9261697`.
