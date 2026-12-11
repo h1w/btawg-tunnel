@@ -3530,3 +3530,57 @@ choose a recovery policy, not to justify a global bypass.
 Raw capped/uncapped summary SHA-256
 `c42c0f02ac1fa83d90051b4a69fc6bd1b2edb36d281fc658bdec13000139cbc4`
 and `ca437a2580b5eb925ea3fcd5cd16f0ecd5f2a6d8f96d16d90ff2a26a9f8c86f5`.
+
+### Reject combined µTP ACK re-entry and slow-start pacing
+
+The sealed `b40faa0` offline cohort measures ordered
+receiver bytes at exactly eight seconds. It combines
+ACK-backed resumption of slow start after native repair
+with a new pacer beginning at 10 Mbps. The stock pacer
+retains its 120 Mbps cap. The two changes are not isolated.
+
+| Cold model arm | Stock / candidate Mbps | Candidate re-entries | Candidate 50 Mbps bins after 2 seconds |
+|---|---:|---:|---:|
+| Clean | 63.407 / 12.092 | 0 | 0/30 |
+| 1% in both directions, 47031/147031 | 0.966 / 4.339 | 19 | 0/30 |
+| 1% in both directions, 47077/147077 | 0.818 / 4.893 | 22 | 0/30 |
+
+Neither random-loss arm fully drained within this cohort's
+two-second drain. The combined sender ended both random runs
+at 5 Mbps pacing despite zero simulated FIFO drops or
+observed RTOs. Fresh ACK RTT p95 was 201.075 ms, not
+loaded application p95. The test did not attribute each
+pacing cut to fresh RTT versus smoothed RTT. The preserved
+low-capacity row inadvertently kept the 150 Mbps queue-work
+budget and is not an honest 10 Mbps / 86-frame control.
+Do not promote this candidate. An isolated ACK re-entry
+arm with the frozen 120 Mbps pacer, a pacing-only arm, and
+full matching drain/queue controls are required to tell
+which part, if any, is useful.
+
+Raw replay SHA-256
+`6845164203f7f4027b173a9d7eb589f553164b8ba4f373029a30eff1dbdd972c`.
+The independent immutable-source race replay `t24m`
+reproduced the exact active byte counts in all six rows.
+Independent log SHA-256
+`902887d217c25b747dd941543072bb9c04b5f9f94e00b023a4db1083bb77c6a5`.
+
+### Reject native matched-stock calibration when the load misses its deadline
+
+The `t24k` exact-stock native control used combined
+`5a03605` so qdisc read brackets and pinned UDP identities
+were available together. It verified both body receipts, with
+19/16 identity records and no missing/replaced cookies.
+However, the pressure sender missed
+1,396/3,311 of 29,062 scheduled pressure frames in download/
+upload. The witness marked all of them late at dispatch,
+not rejected by a socket-write error. The longest lateness
+was 14.443/36.739 ms. Its actual offers were 41.706/38.649 Mbps versus the
+unchanged 43–47 Mbps acceptance band. The two nominal rates
+(20.341/24.833 Mbps) are therefore not qualification
+results and should not be used as the control for a recovery
+candidate. Before a live A/B, verify that both arms witness
+the same pressure waveform and gate, not just the same config.
+
+Raw pair summary SHA-256
+`fd7cbb3a433dd435fefcc1d992f33091da113edd430f84db0c19fae57426c882`.
