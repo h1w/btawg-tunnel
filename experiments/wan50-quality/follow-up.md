@@ -2322,3 +2322,39 @@ Fixture SHA-256 `24b3b379640269e3b748ecc8858a5d67a988e3149b937110208336816b23699
 Raw down and up logs respectively
 `3bc6430aabaa0e3bb1e9b0d223352fe46afca9b79d6fda83529d43e0e714f7c3`
 and `9450b539355eaa3d22cab746fdaab8ab8400c41d5d1248f7b59440b9d8ee174d`.
+
+#### Deferring the Req credit ramp until metadata speeds setup, not p95
+
+`94b4636a4772ddb430f759acbd9281cd0374a85a` compared the same fitted
+direct TLS/Req path with the same one-time +10,240 credits triggered
+at local authenticated TLS readiness vs local metadata readiness.
+The focused race tests and private unshaped pair passed. Runs `t1zq`
+and `t1zt` used 100 ms / 1% in each direction and 47031/147031 then
+47033/147033, reversing arm order. Both pairs verified app SHA/EOF,
+40 directional echoes, causal marks and the final qdisc accounting.
+
+| Seed | Down active, auth → metadata | Down cold, auth → metadata | Shared-stream p95, auth → metadata | SOCKS ready, auth → metadata |
+|---|---:|---:|---:|---:|
+| 47031 | 48.464 → 60.670 Mbps | 37.638 → 49.644 Mbps | 1,814.309 → 1,642.888 ms | 1,991.296 → 1,599.954 ms |
+| 47033 (reversed) | 56.181 → 62.030 Mbps | 41.779 → 49.795 Mbps | 1,544.888 → 1,862.928 ms | 3,057.138 → 1,524.703 ms |
+
+The 47031 treatment's sampled origin TCP notsent was 4,197,424 B,
+3,120 B over the unchanged 4 MiB guard. That makes the first pair
+invalid for A/B acceptance despite complete SHA and echo receipts.
+This estimate is not an observed packet drop or a forced queue
+overflow test. Both 47033 arms passed the integrity and queue guards.
+
+The client metadata call fell from 642/706 ms to about 206 ms in
+both treatments. The hub recorded no empty-credit waits through
+retirement. The client had not completed the extra REQUEST writes
+at the app snapshot in either treatment, but completed them about
+8–10 ms after the app gate. That is local socket submission, not
+peer receipt. The p95 change went in opposite directions between
+the two matched pairs. No cold result reached 50 Mbps, even on
+download only, and neither p95 cleared 400 ms. No upload, explicit
+queue-pressure phase, or production verdict follows from this test.
+
+Fixture SHA-256 `524095adf92ec4940344af6bea8463f0ed9da83c96fcf6863ca5560eca5f41e7`.
+Raw 47031 and 47033 logs respectively
+`9b8f9ded3f02f4d89ff1ec8416fc70a6c516af619973aa4141444d99fc4f80c8`
+and `3b4a037600cdf64df990f48e04e1517e94c0123a943a6b0a922c83e33b089feb`.
