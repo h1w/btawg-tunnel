@@ -226,3 +226,52 @@ scripted mechanism control, not a deployable treatment.
 
 Raw `req-one-range-awg-47031-lofix/req-one-range-pair.json` SHA-256
 `91d05dfe0e1ece12cd8688453a821fcadf9290b4887306e09784c4201a0b4051`.
+
+## Loss recovery is not the only required change
+
+In the existing [exact matrix](exact-matrix.tsv), the separate 200 ms
+**zero-loss** profile was also cold and single-flow. At seed
+47031/147031, no SOCKS mode met both the directional goodput and the
+loaded-latency thresholds in both directions. Each cell below shows
+verified Mbit/s / loaded p95 ms. Native direct is a reference, not a
+substitute for any row.
+
+| Mode | Download | Upload |
+|---|---:|---:|
+| AWG native direct | 92.808 / 201 | 91.724 / 201 |
+| AWG Ext/TCP | 53.956 / 245 | 172.396 / 295 |
+| AWG Req/TCP | 20.386 / 238 | 55.529 / 254 |
+| AWG Ext/µTP | 49.670 / 395 | 61.652 / 391 |
+| AWG Req/µTP | 58.006 / 394 | 62.552 / 390 |
+| TLS Ext/TCP | 20.034 / 226 | 48.814 / 226 |
+| TLS Req/TCP | 47.272 / 210 | 48.510 / 214 |
+| TLS Ext/µTP | 30.951 / 392 | 54.414 / 394 |
+| TLS Req/µTP | 44.681 / 205 | 52.253 / 210 |
+
+This is not a permanent ceiling. It shows why preventing random loss
+alone is insufficient as a plan. Diagnose loss-independent cold delivery
+and loaded residence separately, especially the downlink asymmetry on
+AWG Req/TCP and TLS Ext/TCP. Keep the final 200 ms / 1% gate unchanged.
+
+### Two rejected ordered-lane shortcuts
+
+- **AWG all originals pinned to one TCP lane.** `8c7b6d0` ran the exact
+  stock codec race tests five times for all positions with short and
+  full-size packets. If the first unavailable record is fifth, the
+  remaining four are still behind the same ordered prefix. In general
+  one complete repair row can protect only the eighth; two complete rows
+  can protect the seventh and eighth. Sixth or earlier exceeds the rank
+  even with both rows. At full size, two row heads alone do not form two
+  usable equations. The successful socket proof deliberately held only
+  the last original. Do not spend a performance slot on this pinned
+  layout as a general random-loss repair.
+- **TLS sparse copies or small XOR across two ordered sockets.** The
+  offline `bae49ce` timing witness kept original placement and modeled
+  total wire bytes identical. One lost prefix held 444 of 936 originals
+  past the modeled 20 ms release budget. Limited duplication and the
+  smaller XOR rescued 59 isolated IDs each, but only two contiguous
+  segments at the head. Overlapping lane gaps and a delayed companion
+  prevented any early head progress. Three synthetic 1% schedules did
+  not improve the covered contiguous prefix over native. The model
+  omits real TCP congestion control and is not a WAN score. Raw result
+  SHA-256 `58f63b21b206f4bc526093b0cb46bcd65367415395a5c22fd4fff5719d968ee2`.
