@@ -4054,6 +4054,36 @@ another seed.
 Postflight summary SHA-256
 `9efbe1571bf99dc39795b9fd319fa0e43453fa6918afa13fa9c732f4734bdd8e`.
 
+#### The gain does not repeat across three native seed pairs
+
+The `t25j` run used the report fix, but its transport binary
+and legacy pressure sender were byte-identical to `t25f`.
+It alternated arm order across the two fresh seed pairs.
+All eight fresh rows verified independent loss, overlapping
+FIFO pressure, drain and receipts. Including the recovered
+`t25f` report, all twelve rows have valid pressure evidence,
+and none reaches 50 Mbps.
+
+| Client/reverse seed | Stock → candidate down Mbps | Stock → candidate up Mbps | Candidate down / up population p95 |
+|---|---:|---:|---:|
+| 47031/147031 | 29.559 → 38.214 | 28.902 → 36.057 | 207.185 ms / censored (37/40) |
+| 47032/147032 | 31.072 → 38.127 | 40.622 → 37.257 | 207.596 / 208.452 ms |
+| 47033/147033 | 30.958 → 23.602 | 38.259 → 33.092 | censored (36/40) / 207.370 ms |
+
+Candidate Rx promotion occurred in every candidate row.
+The switch improved three directional comparisons and
+worsened three, including both directions at seed 47033.
+The main pressure qualifier independently rejects every
+row on goodput and rejects the censored p95 rows as well.
+The candidate is not a robust replacement for stock.
+Carry forward the observable activation and repair telemetry,
+not the policy as a production change.
+
+`t25j` manifest SHA-256
+`7aaee54bee7bc3522c68250155843266dbd6cc0bc31d98a61229006651be9c77`.
+Raw summary SHA-256
+`56cc2c529a46fbd585f99b3b7ec98f1ea3483a4e33b6a79d7a7efd20652dfe7d`.
+
 #### The late native download samples clear 50 Mbps, not the cold score
 
 The provisional `t25f` receiver socket counters give a
