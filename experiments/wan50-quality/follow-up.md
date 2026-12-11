@@ -1863,3 +1863,43 @@ Raw 0% / 1% logs respectively
 Phase fixture and raw log SHA-256 respectively
 `69d2205f9d45841a4ac76af5caf9e7710f8a0127b6243655fc3ddd8ad17ecf05` and
 `81fbe04967507c774299a453f5fe34d65367129ff6b7f2082d4d7c56fe9616c3`.
+
+#### Matched phase trace with and without injected loss
+
+The `21f9bd7` / `t1xh` B-only comparison used one sealed race-enabled
+binary and identical authenticated direct-byte TLS Req workload at
+200 ms RTT, 0% then 1% independently seeded loss. Both runs passed
+both receipt and absolute queue guards, 40/40 in-window probe sends
+and replies, full phase consistency, symmetric owner drain, and
+packet-granularity accounting and drain. No configured loss and no
+recorded drops in the first run. Actual loss c2h/h2c in the second
+was 1.061%/1.116%. As above, these are one-seed downlink results and
+shared-stream app p95, not ICMP or matrix qualification.
+
+| Injected loss | In-window Mbps | Cold Mbps | Shared-stream app p95 | Post-echo-write lower bound, min / p95 |
+|---|---:|---:|---:|---:|
+| 0% | 72.516 | 57.219 | 789.259 ms | 223.356 / 332.320 ms |
+| 1% | 33.096 | 25.642 | 1,797.038 ms | 594.763 / 1,157.401 ms |
+
+Probe 2 was the p95 probe in both profiles. The measured origin
+read→echo-start phase was 0.092 ms at 0% and 0.155 ms at 1%. Its
+client-write-start→origin-read was 472.768 / 808.532 ms and its
+post-echo-write lower bound was 316.394 / 988.344 ms. The local
+origin wait did matter for the slowest sample, probe 0 (771.950 /
+1,114.970 ms). Subtracting the measured origin-read→echo-start
+interval separately from every observed RTT and recomputing p95
+still leaves 591.491 / 1,604.024 ms. This arithmetic isolates the
+residual on those schedules. It is not a prediction of what a FIFO
+change will do to the schedule. The remaining intervals can contain
+backpressure, ordered stream delivery, and receive processing, not
+just propagation or a particular retransmission.
+
+The client TLS call took 1,050.970 / 1,691.869 ms and SOCKS readiness
+was 1,956.872 / 2,598.410 ms. The outer connect call was about 401 ms
+in both profiles. These are endpoint bracket times, with no wire
+request-to-packet attribution. No cold setup or default changed.
+
+Fixture SHA-256 `c855c7375a5112b149acdb7750a81bcaa91875dbd56f87846d89ebfbe4564276`.
+Raw 0% / 1% phase logs respectively
+`ae1d0c7ad0b3034fafa4a51b92311964312d1d6262a8ba1f2fba54073be74fa0` and
+`bc63cf9c2c81e60e43506a1b59d27a92ac026c2ba02122fff0da5bf0b594d901`.
