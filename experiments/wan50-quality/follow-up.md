@@ -940,3 +940,26 @@ useful discriminator. Measure usable credit, writer-lock and actual
 socket acceptance separately before changing either the congestion
 setting or credit budget. The 12,288 request-window constant is a
 maximum, not a readback of how many requests were initially sent.
+
+## TLS Ext/TCP v2 verifies protected writes but not every probe bracket
+
+The `c280793` observer sealed with the Linux NativeTun byte-count
+contract ran one new cold TLS Ext/TCP SOCKS download with the same
+80 Mbps relay cap and independently shaped 100 ms / 1% in each WAN
+direction. It verified 37,078,376 B at **32.206 Mbps** and loaded p95/max
+**599/624 ms**, with 40/40 replies, zero hub-engine drops and drained
+netem. Realized loss was 1.1824% / 1.1471%.
+
+All 30,240 client receive markers passed the native TUN byte-return
+contract (including 10-byte virtio header), and all 10,445 hub receive
+markers passed the separate router packet-count contract. The original
+v2 reducer still censored the full result at probe 11, whose causal
+ordering or RTT stage bracket did not satisfy the exact join. Preserve
+that verdict. Individual validated probes can be useful, but a rejected
+probe cannot be replaced with a successful timing or assumed to have
+no removable delay. This case is neither a qualifying rate nor a
+verified full-probe latency bound.
+
+Manifest SHA-256 `ec048f287110023176b09a1dda211f9f7975effb18f6ddd60eeb3685a0be216a`.
+Raw `summary.tsv` SHA-256 `2a6821cc2d256bc06ff6b490936acca9987d91e016003397ff5cbec7f892c43e`.
+Raw `ordered-release.json` SHA-256 `758663e3b78e9e66b7dea92bf93548e748a12c9b73166d35c83f0e52713ffda7`.
