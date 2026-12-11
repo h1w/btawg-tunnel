@@ -1501,3 +1501,16 @@ is not a deployable deadline fix and the link was unshaped.
 
 Raw `deadline-race.log` SHA-256 `88dd65e13d8e0ee9208227226c055a7079f4c0e513d95f8b5bcaf28f3a3b2d32`.
 Raw `deadline-control-race.log` SHA-256 `167e9ae89c14426631f6f12ac1466cc0c99bdd44d3b80b3b6e02ffcefe838dc1`.
+
+The private shaped `1214baa` A/B applies the fixed 100 ms / 1%
+qdisc independently in both directions before the TLS Req/TCP
+attach, seeds 47031/147031. It uses a fixed 16 MiB download and
+256 KiB upload, not the qualification send window or loaded p95.
+The TUN arm verified both SHA receipts and EOFs. Its download body
+took 63.135 s (2.126 Mbps), with total cold time 67.370 s. The direct
+arm read 15,297,800 of 16,777,216 B before early EOF and produced no
+download SHA receipt. Its six-second failed case duration is not a
+verified throughput measurement. The final qdisc samples in both
+arms still contained packets, so do not claim a drained benchmark.
+
+Raw `shaped-file-pair.log` SHA-256 `0aea9d504e58797b5afad0b63444a1707bbcae6cf6a36bd2ba6c289c721bdcb2`.
