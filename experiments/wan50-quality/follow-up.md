@@ -1137,3 +1137,25 @@ socket backlog for actual departure.
 
 Manifest SHA-256 `2f371201fe96ed3ddfe9957bcad6d5164413617ca9dd5786474e626295b18fc9`.
 Raw `hwan-pair.json` SHA-256 `62e5f310ee5222e1d5ea98c618bde4c271d3f6ac700066a1ddd85e69fb59f2e5`.
+
+## The µTP atomic-opening loopback witness stopped at its final guard
+
+The single private `23ff84e0` UDP run used real sockets, stock native
+startup and no WAN, TUN or introduced DATA loss. It read two exact
+20,160-byte blocks with SHA. One authentic opening was withheld after
+its real charged receipt. The old anchor survived 400 ms wall time and
+was refused at 720.470 ms. Only 448 selected anchors were recorded,
+so this exercised age-out, not ring overwrite. A fresh genuine STATE's
+opening reclaimed the old floor and admitted the next block before
+another confirming ACK. Both wire meters recorded zero denials.
+
+The run nevertheless **failed** its compound final receipt/accounting
+guard. The log does not identify which individual predicate failed.
+Keep the positive sub-observations separate from the failed overall
+test. The successor needs an exact end-of-test field readback and must
+distinguish live decoder storage from outstanding data or incorrect ACK
+credit. Neither this run nor its charged STATE pressure is a sustained
+flow, WAN rate or qualification result.
+
+Fixture binary SHA-256 `0a40f0a8fd4034096a8811cefaca02d995ce590e035739e80bfc82b75b195dd0`.
+Raw `witness-race.log` SHA-256 `0b9d3ae434d9db58df936782ad36625be93a18159de07d2e031c2e084d11a71c`.
