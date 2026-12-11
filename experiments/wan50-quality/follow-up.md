@@ -3410,3 +3410,48 @@ repair bytes and activation, and then pass the real
 bidirectional pressure gate before any promotion.
 Independent replay SHA-256
 `9962c6e09a88559848aa79c4b20abe83702585aaf7e40be69cee7e5e3a68eead`.
+
+### The nested BBR relay was capped near 2 Mbps during its longest write
+
+The `t248` relay trace's slow A-path send socket was capped
+at **262,144 B/s (2.097 Mbps)** in 20 of its 32 in-window
+TCP_INFO samples, and its actual pacing rate reached the cap
+in all 20. The outer TLS Ext TCP sender had no explicit
+cap in those snapshots. The specific 32 KiB write that
+waited from +3.993 to +7.642 s had that inner cap in all
+14 overlapping snapshots. From the first to last of those
+snapshots, the inner TCP acknowledged 762,588 B in about
+3.249 s (1.88 Mbps). Inner unsent bytes only fell from
+2.612 MB to 1.767 MB, while outer TCP unsent bytes stayed
+at or below 4,882 B.
+
+The cap matches the stock relay pacing floor in
+`tunsetup/tcp_pacing_linux.go`. The hub relay tunes WAN BBR
+via `handleTCPEgress`. Its policy can repeatedly cut toward
+its own measured ACK delivery, but requires sustained low
+queue delay to increase the cap. Test the causal effect
+with a real-TUN relay A/B that disables only the extra cap,
+retaining BBR, buffer sizes, workload, qdiscs and queue
+limits. Do not mix this opt-in relay lab with the routed
+production matrix, which need not use that relay, or infer
+that a cap removal will meet the p95 target.
+
+### Combined pressure harness verifies stable µTP socket identities
+
+The `t24g` TLS Ext/µTP download reran only the previously
+under-offered stock cell, using exact `de769cf` with
+combined bracketed pressure and pinned UDP observation
+(`5a03605`). It verified **0.705 Mbps** at 200 ms, 1%
+per direction and real 150 Mbps / 86-frame queue pressure,
+with 1,861 FIFO drops distinct from 7/309 random netem
+drops. Only 37 of 40 probes returned, so the scheduled
+p95 is censored (reply-only p95 2,068.239 ms).
+The competitor offer was 43.689 Mbps; all seven full
+bursts exceeded 150 Mbps, the minimum was 174.090 Mbps,
+and queues drained. All 25 UDP identity records kept the
+same socket cookies, with no missing polls. This validates
+the observer correction on this workload, not a tunnel
+speed improvement.
+
+Raw `result.json` SHA-256
+`a8ca08dd4fcccbaa7a2a236228341a8cf0fc7e961a0a271ca66c347e6ba1f265`.
