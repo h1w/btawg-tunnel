@@ -1768,3 +1768,42 @@ independent directional eight-second transfer has been recorded.
 
 Raw `owner-shaped-calibrated-pair.log` SHA-256
 `4146e199a758a3c19921a849722847d795cdcdd062aada68c2dc237c6ab9a7f3`.
+
+### TLS Req/TCP ordered application p95 under load
+
+The race-enabled `a4c95b2` binary and `t1x5` matched diagnostic kept
+both calibrated private WAN directions at pre-SYN 100 ms / 1%, seeds
+47031/147031. Both arms used actual SOCKS and the same authenticated
+TLS Req/TCP policy. A kept the TUN and an inner TCP connection, B
+exclusively owned the direct byte stream and had neither. The origin
+had an eight-second body send gate and **no read hold**. Ordinary echo
+replies and 16 KiB body chunks used one stream, one writer and one
+bounded FIFO. There was no separate probe lane or priority. The
+monotonic origin clock set all 40 probe due times, and all 40 sends
+in each arm completed during the window. All replies, including late
+ones, counted toward shared-stream application p95. This is not ICMP.
+
+| Lab payload path | SHA-verified bytes (received by gate end) | In-window Mbps | Cold Mbps incl. drain | Shared-stream app p95 | Replies after gate |
+|---|---:|---:|---:|---:|---:|
+| A, real TUN and inner TCP relay | 7,733,248 (2,277,376) | 2.277 | 1.739 | 28.873 s | 35/40 |
+| B, exclusive direct byte relay | 42,123,264 (36,847,616) | 36.848 | 27.983 | 1.597 s | 4/40 |
+
+Both full byte counts and SHA receipts matched, terminal echo receipt
+was confirmed and EOF verified, 40/40 replies arrived in each arm, and
+no probe timing was censored. Origin outq/notsent peaks were 3,533,584 B
+in A and 1,959,744 B in B, under the lab's absolute bounds. The carrier
+receive high-water mark was 68/2,048 in each. Both B owners drained;
+A's distinct teardown is not credited as B's symmetric TLS drain. All
+four netem qdiscs drained and had `sent=delayed` and `drops=dropped`.
+Observed losses c2h/h2c were 1.131%/1.136% in A and 0.977%/1.097% in B.
+
+The large improvement does not clear either target. B did not sustain
+50 Mbps, and ordinary same-stream p95 was still far above baseline RTT.
+This A/B changes both inner transport and owner architecture and does
+not assign the residual 1.597 s to a specific queue or recovery stage.
+One seed, down only, separate diagnostic metric. Keep out of the
+qualification matrix and do not change production defaults from it.
+
+Fixture SHA-256 `70d0366b2ab4e812cb2f70fcfb21ba97f9250e443d46892e7d6bfa0ef274b782`.
+Raw `loaded-shaped-a4c95b2.log` SHA-256
+`0588bc76ccf1dfaa45b0ea9db7de583c3c4e88d340b8f6cfaf4b391e0b280222`.
