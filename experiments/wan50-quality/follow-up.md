@@ -2841,3 +2841,39 @@ feedback versus repeated stock cuts under a capacity-provisioned
 pressure control while retaining native repair correctness.
 Independent replay log SHA-256
 `07cb08c9e2872518456d96bb795c75975e8b9e68950d7ffbbd2081ceb9261697`.
+
+### First exact native AWG cells miss 50 Mbps under observed overflow
+
+The `8f199d9` diagnostic matrix used exact unmodified `de769cf`
+production source and the 150 Mbps / 86-frame bottleneck. Host
+runs `t22s` and `t22t` executed serially with seed 47031/147031,
+the independent 100 ms / 1% netem legs installed before attach,
+and SHA-verified direct AWG downloads and uploads. The pressure
+sender and probe were ready before the eight-second actual sender
+gate. Both cells recorded five probe sends in burst intervals.
+
+| Direction | SHA-verified Mbps | Probes received | Reply-only ICMP p95 | In-window FIFO drops | Independently counted netem losses c2h/h2c |
+|---|---:|---:|---:|---:|---:|
+| Download | 28.771 | 36 / 40 | 221.829 ms | 10,418 | 118 / 721 |
+| Upload | 20.317 | 36 / 40 | 207.834 ms | 8,218 | 458 / 80 |
+
+Both cells verified the pressure overlap and drained queues.
+The competitor accepted 43.897/43.877 Mbps during the active
+windows. With four of 40 probe replies missing, neither cell
+observes the 38th RTT of the scheduled population. The successful
+replies' p95 alone is not a latency pass. The current row collector
+overwrites pressure ping metrics with an empty legacy ping log.
+The table therefore takes those metrics from the raw probe JSON,
+not the blank TSV columns. This reporting defect does not change
+either verified goodput or the scored failure.
+
+These are native-reference diagnostics at one seed, not tunneled
+SOCKS results and not a three-seed qualification. The added FIFO
+drops are distinct from the seeded random losses. The native
+reference passed other non-pressure cohorts but did not meet
+50+/50+ in this tested pressure profile.
+
+Bundle manifest SHA-256 `2b7f0b83f30434c2c80ae95e51539ed32438117d27a5d7525d51467a689d55f4`.
+Raw down/up probe JSON SHA-256 respectively
+`99586478c50c17bc121e09c9eeddfdd6e07546180e26f8e02e57bb3be7e1ddf5`
+and `0c3fa930119b0eef86bbbb518cb8626a3f3155d99ee52126d3e965c0f7da6140`.
