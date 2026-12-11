@@ -1332,3 +1332,24 @@ Seal SHA-256 `02f25f879b98ad84c790351bc918decdec0fb94496e0ad5452c3cfbcfcb5b401`.
 Combined and delay-only `pair-readback.json` SHA-256 values
 `dfc322bd5d4777157f2d3bf1e7aea575f3c0e78207209048f5e427d94c191c0e` and
 `c7e21899825ccd0238750c6bcb4f32afa06fe2dd45c6b2fc35117c95bfcf1acf`.
+
+## Synthetic TLS Req split-prefix repair on one finite service
+
+The `72e305e` offline model uses the observed gap size and split,
+but schedules the other 15 originals early. It is not a replay of
+the recorded traffic. With the same 100 Mbps FIFO in each direction,
+the native retries released the synthetic following piece at
+504.221 ms. A complete authenticated repair row released it at
+104.052 ms, before modeled gap feedback at 200.380 ms. The row
+charged 2,238 B on the forward FIFO and delayed the following
+ordinary departure by 0.179 ms. A lost repair fragment and a stale
+generation both gave no early release, while still charging service.
+Late originals delivered no duplicate bytes.
+
+This proves only a favorable bounded in-order reconstruction case.
+It does not establish achievable scheduling under 1% random loss,
+congestion-control behavior, a native receive boundary or WAN
+qualification. The measured following piece arrived much later in
+the real run, so the synthetic 400 ms gain is not a real gain claim.
+
+Reproduced model report SHA-256 `5d64f7e73c11d78359f2cabf3ec81c883bac02d90801568c041bc82b9284d187`.
