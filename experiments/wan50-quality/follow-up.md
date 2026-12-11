@@ -710,3 +710,24 @@ distinct from clean credit. No production behavior changed.
 
 Fixture binary SHA-256 `3d737b974efc8236a0a45d8804c679647e778acc687a323b60bc42fc0edc541c`.
 Raw `witness-race.log` SHA-256 `040d4655ad31ae9658166d6963cecc13d71ebd6c089c47e53c4022a587a8c775`.
+
+## The passive Req/TCP identity capture is censored at clean-line rate
+
+Source `3ea10f2` ran an eight-second AWG Req/TCP clean stock SOCKS
+download with a separate 250 ms, receive-only digest observation window.
+It verified 542,283,572 application bytes at 540.334 Mbps, with 40/40
+replies and 8.47 ms loaded p95. This independent transfer receipt does
+not establish whole-packet identity between the WAN hooks.
+
+Both hooks reached the 2,048-event cap, saw partially checksummed
+packets with stock offloads, and dropped capture records (1,944 at
+hub WAN and 2,768 at client WAN). The exact reducer therefore censored
+both directions and found zero valid digest pairs. No absent record is
+evidence of an erasure. A positive control needs an attested checksum
+boundary and a much narrower bounded capture or lower observation
+overhead. A checksum-offload change, if used in the test, makes that
+control a separate regime. No traffic was replayed or repaired.
+
+Observer seal SHA-256 `cad172f6b7c019b9dc29c8ca5e3c1b845e252360c47f8d9106d9797f4541c674`.
+Raw `result.json` SHA-256 `abeec57273879b3fe07de0055111ee3893bfc865453b81f30257b0bd016247c7`.
+Raw `native-identity.json` SHA-256 `02690ab2575c44fcd5a483ad18a842cc6be0414806f02d91e1787fed27049983`.
