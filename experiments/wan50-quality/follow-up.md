@@ -1259,3 +1259,16 @@ Assembly SHA-256 `529e6f123714bf30148276d1491f5d34934ceb1b31efa70f3251fc741c58bc
 Raw `summary.tsv` SHA-256 `c169cacdfc33e2f0c6803cd44eda9e9949f4cc0e5dde446747719152fec7c5eb`.
 Down/up reducer SHA-256 values `5c57c84cfd91dcda9b5fefb1e675dd0316d0ae1513e56a42b2dcceef5b892222`
 and `945310bd08500b540f0a8beb4b08db3047a90508fe0e5bd1176ce8de98166dc3`.
+
+The postflight clock audit retained the original threshold. The
+body-window failures were capture dequeue age, not differing time
+namespaces or within-direction clock reversal. The valid common
+header prefix extends 6.866 s for download and 2.792 s for upload.
+In the download prefix, seven c2h and fourteen h2c TCP byte-range
+gaps closed; the longest lower bounds were 408.702 and 403.410 ms.
+In the upload prefix, four each way closed; the longest lower
+bounds were 202.498 and 205.124 ms. These are receiver byte-range
+gaps, not a count of physical WAN drops and not join evidence for
+particular TLS pieces, native TUN writes or loaded p95.
+
+Raw `postflight-header-clock-audit.json` SHA-256 `c7a690531b356d8b573debb51127231f1ae83170ac575f1d49e900c4a6f8d749`.
