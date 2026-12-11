@@ -1216,3 +1216,21 @@ or combined-loss trial follows.
 
 Seal SHA-256 `dc723635f5dabf724dd0b4439f9cdc56add962e0443ffff8282e1af41073c0eb`.
 Raw `req-relay-initial-credit-pair.json` SHA-256 `2d21cab8887022864c359e5d39fbdd37ec6a08904f54320f34ade02d5aede12d`.
+
+## The µTP atomic-opening v2 witness passes on private UDP
+
+The `160add9` successor configured the independently reviewed
+1,572,864 B codec cap and logged every final predicate. Both 20,160 B
+reads verified by SHA. The old opening was refused at 721.046 ms
+after surviving 400 ms. It had not been overwritten by the ring
+(496 selected anchors). A genuine fresh STATE allowed native
+progress. Final readback showed a 32-record prefix, two clean ACKs,
+zero flight, zero codec and pending bytes, no repairs or repair
+cuts, and zero wire-budget denials in either direction.
+
+This closes the short loopback correctness check only. It exercised
+delayed opening and expiry, not DATA loss or sustained WAN rate.
+The preceding v1 remains a recorded failed run.
+
+Fixture SHA-256 `4299086905b38879f3203e94c5658f543bf9f2c77b49b40d7faa365d15d5a89e`.
+Raw `witness-race.log` SHA-256 `c0c7a42e7f4c67a72f3cdad8ac7777fe1aa2dd1eed376258ca3365cf673128bc`.
