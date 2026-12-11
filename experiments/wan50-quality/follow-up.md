@@ -874,3 +874,25 @@ hold could only settle by genuine stock RTO and authenticated native
 retry, without clean growth. These are startup mechanism assertions,
 not an actual throughput or fairness test. The multiple-RTT retirement
 limit and forward wire budget still need their own sustained proof.
+
+## TLS wire-only reprocessing finds repairs but cannot join protected release
+
+Offline successor `6d96202` validated the same 40,862 sealed WAN headers
+with the mixed-direction order issue resolved. In the covered first
+nine seconds it found 8 client-to-hub and 6 hub-to-client positive
+overlap repairs joined to matching original byte ranges. One of the
+six also had a strict first return ACK join and a receiver gap bracket
+of 199.904–200.225 ms. These are validated subsets, not the total number
+of losses or a measure of p95 across probes.
+
+Protected release remained censored. All 17,848 client RX markers were
+invalid because the observer expected a packet count of one from a
+pinned Linux TUN method that returns bytes written. The archived flag
+does not preserve the underlying return count and error separately.
+It cannot be retroactively changed to success. The original censor
+remains in place and the reprocessing establishes no removable p95
+bound. A successor must attest the adapter's byte-count contract before
+joining the unmodified probe path to a particular repair. No replay or
+new traffic was used in this reduction.
+
+Raw `postflight-demux.json` SHA-256 `43117215cd9f9db49dd3feae35e5a4ae76f6383d2586a554181823c8c16daa55`.
