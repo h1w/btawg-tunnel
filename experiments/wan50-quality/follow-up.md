@@ -782,3 +782,25 @@ probe. This was an observer-only download, not a qualification run.
 Fixture binary SHA-256 `5ce579a51a11434aa453960e682c86ebf01a1c357a08d4e4fc8435d1c3264fcc`.
 Raw `summary.tsv` SHA-256 `e03e227b18025519d5307d59b34fe19d3d265ba159163b0cc6a162b47b35da58`.
 Raw `pressure-readback.json` SHA-256 `8d1eefb36b7550083e83a2fbb242e8a0f09ae30f9f50da114fa8c0e7ea236469`.
+
+## The µTP retirement ledger has a separate steady-state ceiling
+
+Read-only review of the `7fccb8a` ledger found a second constraint
+besides the 16-record cold-start dependency. A slot stays charged
+until the sender sees the authenticated floor echo. The record must
+reach the receiver, its ACK must reach the sender, the checkpoint
+must reach the receiver, and its echo must return. Even with no
+processing or loss this is two RTTs. At 200 ms RTT, 1,280 slots and
+1,260 useful bytes per slot bound sustained µTP payload to 32.256 Mbps.
+50 Mbps requires at least 1,985 such slots before framing, missed
+echoes, reorder margin or retries. The one-flight seeded test never
+demonstrated faster reuse.
+
+The append-only prefix can remove the initial circular wait only if
+genuine clean ACK credit progresses when an early prefix is lost or
+reordered. A lost predecessor and one packet in flight leave no later
+SACK evidence before the 40 ms hold expires. A singleton prefix also
+adds about 7.8 Mbps of forward metadata at 50 Mbps of µTP payload.
+Keep the cold-start mechanism, steady credit lifecycle and wire budget
+as separate proof obligations. Do not select a larger congestion-window
+floor to bypass any of them.
