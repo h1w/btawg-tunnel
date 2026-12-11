@@ -1954,3 +1954,37 @@ This is a fixed-mode calculation only. Check actual negotiated sizing,
 wire-size counts and SHA on the same loaded private path before
 ascribing a throughput gain, and keep the existing frame formats and
 AWG datagram boundaries unchanged. The varied-size path is not covered.
+
+### Loaded TLS Req/TCP download and upload on one build
+
+`5ae7d61` ran the same sealed race-enabled fixture for the B-direct and
+A-real-TUN/inner-TCP paths in both directions. `t1xt` uploaded from
+one actual SOCKS client to the private origin, `t1xv` downloaded on
+the same build. Both used the pre-SYN 200 ms RTT / 1% independently
+seeded path, 47031/147031, checked packet accounting, an eight-second
+send gate, and 40 ordinary probes scheduled on the sender's clock and
+echoed through the same stream and FIFO as the body. The setup and lab
+app direction change do not alter production behavior. Both roles
+exchanged a SHA confirmation and reciprocal EOF. B's two session
+owners drained. All four arms completed successfully with balanced
+and empty netem queues and actual loss 0.967–1.151% across the legs.
+
+| Lab payload path | Direction | In-window Mbps | Cold Mbps | Shared-stream app p95 | Replies after gate |
+|---|---|---:|---:|---:|---:|
+| A, real TUN and inner TCP relay | Down | 2.408 | 1.882 | 40,571.842 ms | 38/40 |
+| A, real TUN and inner TCP relay | Up | 3.555 | 2.058 | 29,055.876 ms | 40/40 |
+| B, exclusive direct byte relay | Down | 38.650 | 29.078 | 1,612.648 ms | 4/40 |
+| B, exclusive direct byte relay | Up | 35.897 | 25.449 | 2,379.397 ms | 5/40 |
+
+All 40 replies in each arm were verified, including replies received
+after the data gate. The large improvement from removing the inner
+stream occurs in both directions, and so does the shortfall against
+50 Mbps and low loaded delay. Measured p95 is same-stream application
+response time, not ICMP. This is one seed and a diagnostic comparator,
+not qualification, and does not replace the stock matrix path. No
+production or other mode changed.
+
+Fixture SHA-256 `d6b494301aa9e7b3ff716bb11cb7d7e780a59a80d9723fe0588bc41463c3bf63`.
+Raw download / upload logs respectively
+`61cdef85bedbf72c7897700b9278b11c74ece4514283398e0211723fb7304303` and
+`c9ca1878b528af0d36d419952401597019ec0848844e9e63240564e5b76bbab5`.
