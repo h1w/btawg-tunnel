@@ -3883,3 +3883,31 @@ path timing, not the qualification population p95. The next
 useful measurement is stable byte identity across client
 carrier enqueue/write and hub ordered release. A smaller
 socket buffer alone cannot establish what those bytes waited on.
+
+### µTP longest stalls start with one erased original and one dropped retry
+
+Independent offline race replay `t256` of `6bc2055` verified both
+manifests and reproduced all 25 generation-ledger rows exactly.
+This is the unchanged stock sender and receiver in the finite
+service model, not an end-to-end tunnel trial. The no-fault stock
+control retained 63.407 Mbps. In the 44 Mbps competing burst
+profile with 200 ms RTT and 1% in each direction, the two stock
+seeds retained 0.599/0.745 Mbps.
+
+For the oldest blocking generation in each seed (405/398),
+the original was erased and the first native quick repair
+was then rejected by the overloaded FIFO. The next native
+timeout attempt succeeded and released the blocked prefix
+after 1.661/1.671 s. Later SACK cuts carried fresh received
+generations even while the cumulative ACK was pinned. A
+policy that coalesced cuts just because that ACK value did
+not move would ignore new evidence. Queue admission outcome
+is a fixture label, not a signal exposed to the real sender.
+The next paired test will use fresh sender RTT evidence to
+change the offered pacing under pressure, leaving first
+congestion response and native timers intact.
+
+Independent replay SHA-256
+`52a6bce06d032b7e71d35e449d4e9fbad1db888839edaca01972c1085afae906`.
+Exact matched rows SHA-256
+`fc13b244942640e8f764dfa0569af430f8cea56acdf8722f1dcabcd31059a1bf`.
