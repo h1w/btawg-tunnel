@@ -2439,3 +2439,33 @@ Result, progress, socket, lifecycle and qdisc SHA-256 respectively
 `af9fb4d9112661e4b84a23f098ca66c424d2018055e8676b1863e1b0712976cb`,
 `f72000ae7028ea40cca08ff14309da38801995635b25d82a1ebd2bc770d64ac5`,
 `0d86ce31c03a28f2a2c7ef6478ae2887d2c5a46df53e2440d14f226e848770e6`.
+
+#### At the inner RTT peaks the paired outer estimator stays near 200 ms
+
+Postprocessed the same `t202` socket trace without a new traffic run.
+Join each ACK-advancing inner sender snapshot to the nearest ACK-
+advancing outer client snapshot, with a 125 ms cutoff. Joined 905
+of 913 inner observations. Median separation was 51 ms, nearest-
+rank p95 68 ms and max 107 ms. These are associations between sampled
+smoothed RTT estimators, not a per-packet path or ACK timing match.
+
+| Inner sender sampled sRTT | Matched observations | Paired outer sRTT p95 / max | Inner `Send-Q` median | Inner `unacked` segments median |
+|---|---:|---:|---:|---:|
+| Below 400 ms | 54 | 201.241 / 202.277 ms | 6.572 MB | 5,357 |
+| At least 400 ms | 851 | 201.182 / 206.113 ms | 6.463 MB | 5,505 |
+| At least 800 ms (subset) | 85 | 201.135 / 201.195 ms | 6.333 MB | 5,414 |
+
+At the largest inner sample, 2,374.950 ms, the paired outer estimate
+was 201.085 ms. `ss` printed no explicit inner `notsent` for any of the
+85 >=800 ms observations. Treat the absent field as missing here, not
+as a fresh measurement of zero. Large inner send queues also occurred
+below 400 ms, so the aggregate queue size alone does not classify big
+delay samples. Neither stable outer sRTT nor similar inner Send-Q rules
+out queueing or prefix release between the two TCP layers.
+
+This favors a controlled A/B which actually changes the inner
+outstanding flight or rate and observes its effect on verified goodput
+and ordinary loaded p95. A smaller application write buffer alone
+does not identify the bottleneck, and the sample join does not justify
+hard limits in production. Keep the workload, inner and outer sockets,
+and the distinction between loaded ping and socket sRTT explicit.
