@@ -493,3 +493,34 @@ At 200 ms the 128-slot ledger is limited to about 6.45 Mbps even with
 instant reclamation at one RTT. About 993 useful slots are needed for
 50 Mbps before checkpoint or reorder headroom. The next prototype also
 has to admit native data safely when it beats the block manifest.
+
+## The Ext/TCP tail wait cuts engine drops but loses throughput
+
+One matched, cold eight-second AWG Ext/TCP SOCKS download pair used
+seeds 47031/147031 at 200 ms RTT without injected loss. Both arms used
+the same sealed, `3234b43`-derived lab binary. The packaging-only
+`e0d75cc` allowed the hashed reducers without changing the binary.
+The treatment waited up to 1 ms for a dequeue at the last slot of a
+TUN batch when the 256-packet engine queue would otherwise reject it.
+
+| Arm | SHA-verified Mbps | Loaded ping p95 / max (ms) | Hub engine drops |
+|---|---:|---:|---:|
+| Stock | 61.458 | 226 / 271 | 1,985 |
+| Tail wait | 48.242 | 229 / 271 | 424 |
+
+The stock recovery wait never activated, so the treatment ran. Of
+55 tail attempts, 14 blocked, 49 admitted the packet, and 10 admissions
+followed a dequeue wake. The maximum measured wait was 1.211 ms,
+including scheduling. Both receipts verified with 40/40 replies,
+drained netem and zero netem, endpoint qdisc or link drops. The lower
+drop count accompanied lower delivery and is not evidence that the
+wait improved the bottleneck. Initial ready RTT also differed (201 vs
+252 ms). The treatment missed the follow-up gate. Keep it out of
+production and do not count this delay-only diagnostic as qualification.
+
+Fixture binary SHA-256
+`c0ec37c269c7b0042cb19ff81841147b69fa41fd2bb5c160760914027d8b6af6`.
+Raw `summary.tsv` SHA-256
+`d960ead3d73cc6b99b3ee6543a22068a6dc0c052b74f49c2369956501d751b59`.
+Raw `tail-readback.json` SHA-256
+`8de5aaffd98300409c1e90263b8a639ffbd9cdc9139360f69aa35bb830c81149`.
