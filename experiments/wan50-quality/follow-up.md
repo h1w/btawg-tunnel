@@ -401,3 +401,42 @@ Raw witness SHA-256 `62bef7f50be5561decbb4aa615c09c4e6d3b5a75fd5bb3f0632efb4c8ca
 This test used forced omissions in a single block, with no WAN, SOCKS
 or throughput score. It does not show that clean ACK feedback stays
 live across many protected blocks or that random loss meets the gate.
+
+## Identify two distinct cold download limits
+
+**TLS Ext/TCP, first two seconds.** Pinned observer `e519c85` and
+launcher `b8b0c3a` measured one real stock-origin SOCKS download at
+200 ms with no injected loss. The eight-second application receipt
+verified **19.996 Mbit/s / 227 ms loaded p95**, 248 ms max, 40/40 replies,
+and neither netem nor hub engine drops. The bounded observer kept 198
+joined hub writes. Maximum measured local router waiting and actual
+TLS write were 2.557 ms and 1.164 ms. Of 190 valid protected outer
+offset brackets, 39 show **at least 20 ms** from kernel acceptance to
+first send and 19 show at least 40 ms. That locates a real sender-side
+wait in the sampled first flight, not an attribution of loaded p95.
+
+The sealed overall trace is partial. Origin and hub TUN taps validated,
+while one stale client timestamp failed the strict lag guard despite
+zero timestamp-capture loss. No full-chain join was accepted by the
+original reducer. Any later prefix-only reconstruction must preserve
+the sealed verdict, original clock guard and verified observation end.
+Candidate queue controls must track both unaccepted upstream work and
+kernel-unsent work so moving the wait does not count as improvement.
+Raw `first-flight.json` SHA-256
+`fad6de32be256ed7f16e9eac70993b3338f2418993cadb65875e626f3a0ae5a5`.
+
+**AWG Req/TCP, late part of the same cold transfer.** The offline
+postflight of the zero-loss `28286c6` A/B separated the opening burst
+from 2.0–7.5 s. In both arms the origin reported queued, window-filling
+flight in 9/9 samples, without additional receive-window-limited time.
+Its observed ACK rate (about 19.6 Mbit/s) tracked the sampled congestion
+window/RTT rate (about 20.0 Mbit/s). The outer carrier was app-limited
+in 9/9 samples, below 38% of measured carrier flight capacity, and
+matched forward/reverse TUN excess p95 stayed under 8 ms. This points
+to the origin congestion window, not continued Req carrier saturation,
+in that measured interval. It does not prove that the carrier can
+sustain 50 Mbit/s under loss. Do not prescribe settings on arbitrary
+origins. An operator-owned relay comparator must still exercise the
+real named AWG/Req path, one SOCKS flow and the destination separately.
+Raw `req-delay-floor-postflight-47031.json` SHA-256
+`e8580e3a0460f2961a021103305fdbfadf5de1d48a37c7eaaa8df4fc8a7d24fd`.
