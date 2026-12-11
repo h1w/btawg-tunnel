@@ -603,3 +603,31 @@ granting ACK credit. The next witness needs actual socket startup and
 authenticated parsing across many blocks. Initializing the test window
 at 1,024 slots proves capacity, not that µTP grows that window on a
 cold, lossy path or delivers 50 Mbps through SOCKS.
+
+## TLS Ext/TCP relay under 200 ms RTT and 1% loss
+
+The sealed `f6ae0d4` runner used the **same fixture binary** as the
+delay-only TLS Ext/TCP pair. Both arms kept a real cold single-flow
+SOCKS download, eight-second send window, original CUBIC origin and
+the independently seeded 100 ms / 1% qdisc in each WAN direction
+before attach. The relay-on arm again verified the selected TLS tuple
+and actual 10,000,000 bytes/s inner BBR cap.
+
+| Arm | SHA-verified Mbps | Loaded ping p95 / max (ms) | Realized loss c2h / h2c |
+|---|---:|---:|---:|
+| Relay off | 3.369 | 583 / 607 | 1.2306% / 1.0423% |
+| Relay on with 80 Mbps ceiling | 35.147 | 603 / 765 | 1.1833% / 1.1452% |
+
+Both receipts verified with 40/40 replies, ready RTT around 201 ms,
+drained netem and zero endpoint qdisc or hub engine drops. Median
+origin TCP RTT fell from 264.258 to 5.598 ms. Median inner WAN relay
+RTT was 277.503 ms, versus 200.554 ms in its delay-only control.
+The split removes much of the origin-side throughput limit even with
+loss, but does not prevent the WAN-side loaded latency tail. This is
+one matched download pair, below both thresholds in the relay-on arm.
+The receipts and TCP samples do not locate the first missing byte or
+join it to a particular delayed probe. No production option changed.
+
+Manifest SHA-256 `464d4a948a48864e1ab09b658500d02075f99ebae969fd96a1b817bd720bc1bd`.
+Raw `summary.tsv` SHA-256 `107a0fdbf564692de65ed1055a309201f51d77606a730a37f14f18548af8e9b5`.
+Raw `tls-relay-pair.json` SHA-256 `dd9433f716d6983fac535c2485dc01f80113765f45034d2329cff8f5e7308588`.
