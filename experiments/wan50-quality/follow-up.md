@@ -1309,3 +1309,26 @@ excluded. This rules out the tested submission/repair combination as
 a sustained-rate solution at stock response, not every µTP strategy.
 
 Raw `offline-race.log` SHA-256 `0ea8e6a4d9ea4a51c45a11da93b57bcf0a4a1a4dcbf27c0399e9a2115cca9914`.
+
+## AWG Ext/TCP engine overflow is absent in the slow loss control
+
+The `e103951` origin pacing experiment used the same private
+CUBIC-origin binary in both planned arms, without changing the
+tunnel or the fixture's load gate. In the 200 ms / 1% cold
+download control, 2,547 engine offers were all admitted. The transfer
+verified at 3.217 Mbps with loaded p95 491 ms, 40/40 replies and
+drained netem. As predeclared, no paced arm was run: there was no
+engine overflow to relieve in this target-condition control.
+
+The separate 200 ms / zero-loss control verified 81.185 Mbps at
+p95 237 ms, with 1,948 engine-full drops. Two independent late
+taps each saw a 513-segment peak within 550 µs on the selected
+origin TCP flow. This is post-qdisc GSO-derived burst evidence,
+not per-packet queue residence. The paced arm stopped in setup
+with a pre-existing fixture tmpfs directory, before an origin
+process or transfer started. No paced-arm performance exists.
+
+Seal SHA-256 `02f25f879b98ad84c790351bc918decdec0fb94496e0ad5452c3cfbcfcb5b401`.
+Combined and delay-only `pair-readback.json` SHA-256 values
+`dfc322bd5d4777157f2d3bf1e7aea575f3c0e78207209048f5e427d94c191c0e` and
+`c7e21899825ccd0238750c6bcb4f32afa06fe2dd45c6b2fc35117c95bfcf1acf`.
