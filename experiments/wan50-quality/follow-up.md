@@ -2672,3 +2672,33 @@ Sealed binary SHA-256 `04d7997df802a1406c71b851361c4a0070c3da26493ead888cdc2be87
 Download and upload log SHA-256 respectively
 `30c12385a83cc297ceff1dc66a9d18d048437902214af9f428f7786f46b5455d`
 and `7864e9bffe52ec17e1d3bbddad6ef9904b1f07df0dfc6a46661abbd46c18f38c`.
+
+### The effective 70 Mbps inner pacing cap fails the AWG Ext/TCP loss pair
+
+The explicit shaped runner `28c31b6b99ea854ecdab47ecdd87ce0181b1f8c4`
+ran one 64 MiB verified upload A/B through real SOCKS and AWG Ext/TCP
+in `t21j`. Both sides used the original Reno inner sender, 8 MiB
+effective send buffer and outer profile. Netem was applied before
+attach, with 100 ms / 1% in each direction and 47031/147031. The
+candidate alone read back 8,750,000 B/s at the socket and 70 Mbps
+live cap. Both arms received exactly the same payload and SHA.
+
+| Arm | Verified Mbps | Loaded client TUN ICMP p95 / replies | Inner / outer socket sRTT p95 | Maximum sampled inner unacked |
+|---|---:|---|---|---:|
+| Stock | 47.447 | 817 ms / 56 of 57 | 422.113 / 200.866 ms | 6,420 |
+| 70 Mbps cap | 39.185 | 744 ms / 68 of 69 | 395.218 / 200.875 ms | 5,148 |
+
+Nearest-rank ICMP p95 was recomputed from both raw reply logs.
+All four final netem records drained with packet/event equality,
+and no hub engine drops were recorded. There was no competing
+traffic or deliberate overflow. The effective cap reduced sampled
+flight and the ICMP quantile, but cost 17.4% of verified throughput
+and still missed both thresholds. Reject this fixed cap on this
+cohort. It is not evidence against every pacing strategy. The
+ordinary TUN ICMP quantile, unlike the outer near-201 ms socket
+estimator, includes the delayed overlay path. The current trace
+does not identify the particular stage holding those replies.
+
+Fixture and summary SHA-256 respectively
+`a23beaaf1dc6b86d741a8818b3436e679825d4b228e6004c7e02f3fccf22b929`
+and `75397a324c440f6895c02bb361cf62521279059c6a02fbc90dd1cde52a034b25`.
