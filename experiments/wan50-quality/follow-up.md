@@ -3256,3 +3256,65 @@ the prior invalid-burst download with this matched pair.
 
 Raw pair summary SHA-256
 `2edd7f03e302e16e9cca6d92d88fcdae87701754cb090fa536e760d020a51bd8`.
+
+### A calibrated cold µTP model isolates a sender refill limit
+
+The sealed stock-source race replay for `b081ef3` supplies
+126 Mbps of application data, a 120 Mbps virtual wire pacer,
+and 150 Mbps service at 200 ms RTT, with an 86-frame-equivalent
+FIFO and the native 1,382 B cold window. Unlike the prior
+48.809 Mbps clean control, this fixture has measured headroom
+above the requested useful rate. It isolates the seeded-loss
+condition with no burst competitor, not Linux wire or full
+SOCKS qualification.
+
+| Model arm | Ordered goodput through 8 s | SACK cuts | Observed RTOs |
+|---|---:|---:|---:|
+| 150 Mbps, no fault | 63.407 Mbps | 0 | 0 |
+| 150 Mbps, 1% in each direction, 47031/147031 | 0.966 Mbps | 17 | 0 |
+| 150 Mbps, 1% in each direction, 47077/147077 | 0.818 Mbps | 16 | 0 |
+| 10 Mbps capacity control, no random loss | 7.896 Mbps | 1 | 0 |
+
+Both loss arms had zero simulated FIFO drops and 201.073 ms
+fresh ACK RTT p95, and neither fully drained within the
+additional 10-second drain. Receiver reorder bytes peaked
+at 59,220 / 36,540 B, while the sender accepted only about
+2 MB and repeatedly cut flight. This points to ACK-driven
+refill after SACK cuts as the leading model limit, rather
+than RTO waits or the source's configured offered rate.
+The model's fresh ACK RTT is not tunnel loaded ICMP p95.
+Test bounded refill on sender-observable repaired DATA ACK
+progress and stable RTT while leaving the native cuts and
+repair rules intact. Require terminal drain and live burst
+coexistence evidence before any promotion.
+
+Raw replay SHA-256
+`772b2d9b1c1ae25025f8457296531636a23ce1eab4df51ef1b285bbc21a5992d`.
+
+### The remaining three stock µTP chains share a pressure failure
+
+The `t241` serial exact `de769cf` matrix used the same
+sealed `e83d7b8`, 150 Mbps / 86-frame queue, full SOCKS
+path, 8-second sender gate and 47031/147031 seeds. All six
+attempts were retained, including the timed-out uploads.
+
+| Chain after SOCKS5 | Download SHA goodput and probes | Upload result and probes |
+|---|---|---|
+| AWG Req/µTP | 0.384 Mbps, 32/40, validated pressure | Receipt timeout, 20/40 |
+| TLS Ext/µTP | 0.743 Mbps body-only, 39/40, pressure below the minimum | Receipt timeout, 20/40 |
+| TLS Req/µTP | 0.416 Mbps, 31/40, validated pressure | Receipt timeout, 19/40 |
+
+The qualified downlink cells recorded 1,916/1,869 FIFO
+drops for AWG/TLS Req, separately from 6/309 and 5/308
+directional random netem drops. Both p95 values are censored
+for the scheduled 40-probe population. The TLS Ext download
+verified its content, but 42.919 Mbps of competitor offer
+was below the required 43 Mbps floor. The three uploads
+ended before the origin received EOF and cannot be scored
+from their partial byte counts. Together with the AWG
+Ext/µTP timeout in `t23p`, this spans the four current
+µTP carriers and prioritizes common recovery work. It does
+not prove that all lines share a single loss mechanism.
+
+Raw summary SHA-256
+`4040a9f8360e6447a722ca5a31f121a0f1fbd43e1463a3a671160b3b54839505`.
