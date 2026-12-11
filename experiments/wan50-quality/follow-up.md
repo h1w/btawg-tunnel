@@ -2602,3 +2602,43 @@ can reduce the hole duration while preserving native cuts and
 service budgets. No cwnd tuning or production claim from this
 trace. Independent log SHA-256
 `275d0ed0b31858f200aa4cd387336941de2ed1db1556928b19600df090c2d1dc`.
+
+#### One extra µTP retry repairs the forced hole but duplicates under random loss
+
+The test-only branch `6f24b659bbb0fc3760598339b70f503569c1ad3e`
+uses new SACK evidence and one measured RTT after the native retry to
+authorize one additional attempt for the oldest outstanding sequence.
+With a forced double erasure and an 8 Mbps peer, the first ordered
+release is in the 1.8–2.0 s bin instead of 3.0–3.2 s, and ordered
+goodput rises from 10.148 to 11.215 Mbps. Both arms charge the packet
+service and deliver identical peer bytes. The true wire cost of the
+extra attempt is 1,308 B.
+
+With separately seeded 1% forward/reverse loss, the extra attempt was
+a receiver-confirmed duplicate in both 47031/147031 and 47077/147077.
+Ordered goodput was 1.193 → 1.191 Mbps and 1.319 → 1.370 Mbps,
+respectively. In the clean control neither arm sends an extra attempt,
+and in the oversized-peer overflow control neither improves progress.
+Under the seeded random controls, later foreground erasure ordinals can
+shift, so the aggregate deltas do not show a causal benefit. Do not select
+this retry as a product fix. The next comparison needs to account for the
+general low delivery rate outside the one double-erasure interval.
+Independent source/result checksum and race replay `t219`, log SHA-256
+`2b9d8db30d39c28a943548854f2a982a467860d50f5427341f6f5f6b8a5d1133`.
+
+#### AWG Ext/TCP inner pacing limit is effective in the private clean control
+
+`5a8a29e51ef061c24372f031a910816cb573f197` builds the exact `de769cf`
+archive with one disposable client-inner socket overlay. The corrected
+socket option is 8,750,000 bytes/s, with an independent 70,000,000 bits/s
+maximum read from `ss`. The previous 70,000,000-byte/s trial did not test
+this limit. Same real SOCKS/AWG Ext/TCP upload, SHA-verified 64 MiB payload,
+Reno, 8 MiB effective send buffer and client TUN `fq_codel` in both arms.
+The pinned clean rerun moved 651.140 → 69.858 Mbps with the cap, consistent
+with the earlier corrected 622.172 → 69.923 Mbps measurement.
+
+This establishes effective rate limiting with the original buffer.
+It establishes neither combined-loss benefit nor loaded p95 or
+overflow qualification. Pinned fixture and summary SHA-256 respectively
+`a23beaaf1dc6b86d741a8818b3436e679825d4b228e6004c7e02f3fccf22b929`
+and `7cf48e42bfa88711aecbeca99bba6b02a5cb8937cd3955af5fe0df4c09b32811`.
