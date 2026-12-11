@@ -1458,3 +1458,25 @@ same impaired interface in each direction and verify actual bytes
 on both subflows, unchanged framing and real SOCKS/TUN receipts.
 No route, sysctl or application setting changed outside the test
 namespaces. No WAN qualification follows from the preflight.
+
+## TLS Req/TCP dedicated application relay did not clear the local guard
+
+A test-only SOCKS comparator keeps the selected Req/TCP carrier and
+standard pinned TLS. Its control uses actual TUN and a hub inner TCP
+relay. The alternative consumes application bytes from one dedicated
+TLS session without inner WAN TCP. It is a different internal data
+path and may not be reported as a stock TUN/NAT score. The origin and
+both traffic paths are fenced to private rootless namespaces.
+
+In the first independently archived race-enabled run, the TUN
+control verified both payload hashes and both EOFs. Its sampled
+`TIOCOUTQ` nevertheless exceeded the proposed guard
+(1,301,376 B observed versus 1,279,488 B reported send buffer).
+The direct-byte arm returned early with a non-nil origin I/O error
+before the held-reader witness completed. Its current log does not
+give the error string. The wrong peer, wrong TLS pin and both
+private-destination controls all rejected as expected. Keep the
+overall local comparator failed. Neither arm is a WAN score and
+there was no shaped link or product change.
+
+Raw `first-race.log` SHA-256 `0b15c4100ea30b5e5d65c7fca0a031c070bfc02f275cba3d1e9d4a3d4f3dedf1`.
