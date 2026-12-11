@@ -3134,3 +3134,38 @@ Do not treat the default or at-connect CC fields as the
 actual algorithm used during the body. Raw stock
 `result.json` SHA-256
 `c49f1a2f7240235da82a076b8993d50bff310538d9ff286e16e680737cafd386`.
+
+### Native AWG overload is not explained by a full kernel UDP socket
+
+The corrected read-only observer (`13a0a0b`, serial host
+run `t23t`) pinned each live endpoint to its attach-time
+socket cookie and separated qdisc sampling from TCP and UDP
+observations. The exact stock binary remained `de769cf`.
+
+Upload verified **30.988 Mbps** with 9,968 in-window FIFO
+drops, distinct from 580/69 c2h/h2c random netem drops.
+Only 36/40 loaded ICMP probes returned, so the scheduled
+p95 is censored (reply-only p95 was 214.250 ms). The hub
+receiving UDP socket peaked at 44,909 B of sampled receive
+memory out of 8,388,608 B, with zero cumulative socket drops
+between attach and teardown. Both cookies stayed stable,
+with 16 in-window samples per socket and no missing carrier
+polls. The observed loss was outside that socket; the result
+does not identify the effect of WAN repeats on user-space
+or TCP recovery. No case passed the throughput requirement.
+
+Download verified the body at 20.178 Mbps, but its 41.496
+Mbps competitor offer fell below the existing 43–47 Mbps
+validity band. Its pinned client socket showed zero cumulative
+drops and 115,970 B maximum sampled receive allocation in 12
+in-window observations. Use that only as socket evidence in a
+rejected load trial. Each direction produced 40 paired midpoint
+netem snapshots with no sampler errors. Do not mix the older
+reporter's blank ping columns with the raw `loaded-ping.json`
+values. Dwell and loss inside the overflow path still need to
+be addressed. Bigger UDP buffers are not supported by this run.
+
+Bundle manifest SHA-256 `bc7e0fc07f354c962b9a1e80a830721be5cc647721dc64c7532c25e53a29e005`.
+Raw down/up `udp-queue-live.jsonl` SHA-256
+`9bf5240936673d1f1855fd020df52044830a4b13777566ebc76c0443878366c2`
+and `46a5be165bbdf99136c19e307688d19e07e0dbeb6e0fd34e580e5b0f441597fe`.
