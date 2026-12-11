@@ -440,3 +440,56 @@ origins. An operator-owned relay comparator must still exercise the
 real named AWG/Req path, one SOCKS flow and the destination separately.
 Raw `req-delay-floor-postflight-47031.json` SHA-256
 `e8580e3a0460f2961a021103305fdbfadf5de1d48a37c7eaaa8df4fc8a7d24fd`.
+
+## The guarded Req/TCP relay removes a throughput limit, not the latency tail
+
+Archive `fb0887f` tested one cold real SOCKS download per arm on the
+same encrypted AWG Req/TCP carrier and Linux TUN at 200 ms RTT without
+injected loss. Both arms used the same binary, seeds 47031/147031,
+eight-second window, ordinary CUBIC at the private origin, same egress
+source IP and no direct/native carrier. Off forwarded the origin TCP
+connection. On terminated the WAN stream at the authenticated hub
+egress and opened a separate private origin TCP socket. That explicit
+path difference makes this a diagnostic and not a stock NAT score.
+
+| Arm | SHA-verified Mbps | Loaded ping p95 / max (ms) | Origin TCP median RTT (ms) |
+|---|---:|---:|---:|
+| Relay off | 30.240 | 238 / 284 | 201.243 |
+| Relay on, hub-owned BBR stream | 103.969 | 442 / 455 | 18.339 |
+
+Both receipts verified, answered 40/40 pings, drained netem and
+reported zero netem, qdisc or hub engine drops. The uncapped relay
+showed 334.308 ms median RTT on the new hub-to-client stream. At
++3.385 s the outer hub had 1,190,920 unsent bytes and 200.334 ms
+smoothed RTT. At +3.999 s the relay reported 392.8 ms smoothed RTT
+and its origin-facing socket had 2,741,448 unread bytes. These samples
+locate pressure at more than one boundary, not the exact path of an
+individual late ping. The split removes the particular remote TCP
+flight ceiling in this run. It does not keep latency bounded at that
+rate or prove throughput under 1% loss. A paced comparison must keep
+50 Mbps useful throughput and check both queue boundaries, rather
+than merely moving the wait between sockets.
+
+Raw `summary.tsv` SHA-256
+`37f4f8ae6ec0fdf063bd427dfba36a5aa430962c165279dc854fa744ec8e03cb`.
+Raw `req-relay-pair.json` SHA-256
+`df195b09a16fadf004919623c39d37ddbec0c67645172e2d1dc1acdafff3c654`.
+No production option was changed.
+
+### µTP feedback across overlapping repair blocks
+
+The socket-free exact-stock archive proof `1d08f13` continued one
+connection across overlapping repair blocks, sequence wrap, parity
+expiry and checkpoint rollover. A single authenticated envelope carries
+the stock ACK with its recovery provenance. Clean-only first-send ACKs
+train stock timing and growth from actual arrival; mixed ACKs retire
+flight without either. Repaired loss was not counted a second time
+after a genuine stock SACK/RTO cut. A later clean block still trained
+stock growth. Lost, stale, reordered and duplicate envelopes, fallback
+and the 1,402-byte IPv4/UDP proof MTU passed ten race-test repetitions.
+
+This solves one-shot ACK starvation in the proof, not the WAN target.
+At 200 ms the 128-slot ledger is limited to about 6.45 Mbps even with
+instant reclamation at one RTT. About 993 useful slots are needed for
+50 Mbps before checkpoint or reorder headroom. The next prototype also
+has to admit native data safely when it beats the block manifest.
