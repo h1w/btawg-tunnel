@@ -2030,3 +2030,51 @@ No runtime code in `main` or default changed.
 Fixture SHA-256 `3b851aa76c1bec6d80f3f224fd9d3eef583c9b92aa05936d29746ce197cce8fe`.
 Raw `chunk-fit-v2-shaped-47031.log` SHA-256
 `77b37c7463e31200f9b1911ee23ce6039a6f8e58d260fc831c622471133b7ed6`.
+
+#### Chunk-fit confirms three download seeds and one upload seed
+
+`c6edc21` / `t1y0` added two calibrated download pairs, with the
+fitted arm first at seed 47033. Each pair kept one binary, one
+actual SOCKS/TLS Req compact session in the B direct-byte path,
+the eight-second gate, packet accounting and the existing guards.
+The confirmation binary differed from `c7cf1f6` only in the lab
+seed/order selector and related tests/readback. It is not a pooled
+single-binary qualification cohort. A separate local no-shape
+control in this build exceeded the absolute origin notsent bound
+by 680 B, with complete SHA/probes. That failed local guard is not
+relabelled as a pass. Both shaped pairs passed their own receipts,
+queue guards, owner drain, and 40/40 replies per arm.
+
+`54914e4` / `t1y3` used the same A/B change on explicit upload from
+the actual SOCKS client to the origin at the original seed. It used
+one sealed binary for both upload arms and first passed the private
+unshaped A/B. The origin verified all bytes, a matching SHA and both
+EOF/confirmation paths. Both endpoints attested fixed compact mode
+before TLS and both owners drained. All 40 probes in each run were
+ordinary interleaved echoes; no latency-priority flow was installed.
+The upload sender's client-side Piece count matched prediction. Its
+serialized Piece bytes per ciphertext byte fell 1.604972 → 1.038775,
+with 21,067 continuation frames → 0. Netem was drained with
+packet/event accounting in both directions in every shaped arm.
+
+| Direction / c2h seed | In-window Mbps stock → fit | Cold Mbps stock → fit | Shared-stream app p95 stock → fit |
+|---|---:|---:|---:|
+| Down 47031 (original) | 39.911 → 60.342 | 30.449 → 45.162 | 1,787.191 → 1,564.835 ms |
+| Down 47032 | 36.438 → 59.769 | 28.020 → 46.589 | 1,569.686 → 1,528.146 ms |
+| Down 47033 (reversed order) | 40.763 → 59.605 | 29.408 → 43.129 | 1,492.272 → 1,485.799 ms |
+| Up 47031 | 37.601 → 56.246 | 28.151 → 40.549 | 2,015.167 → 1,777.082 ms |
+
+This confirms the byte-packing throughput effect in both directions
+of the direct B prototype, including three distinct download seeds.
+It does not meet the cold or application p95 targets, and app RTT
+is not loaded TUN ICMP. Upload has only one seed so far. The matrix
+stock modes, default and product source remain unchanged. No
+qualification or cross-carrier gain is implied.
+
+Confirmation fixture SHA-256 `a9e944564e14b5c0f8133eff81f05a226ec9436882a31164ad631ce8953bab0a`.
+Raw download confirmation logs 47032 / 47033 SHA-256 respectively
+`54c2be93218366fc3451af0a968819201944359061b0059d768be6fec1e688e4` and
+`ddd6f0ce68f2e87002e1fc6d194d696f35d323a26a0e93ff50260d7c3be0c557`.
+Upload fixture SHA-256 `0da28b29ad998a36c6feaae9677176ebf2bc8dde7e233f2229b147f6c1942936`.
+Raw shaped upload SHA-256
+`88c9b554731ee93ee0d53287a87dd3fc2833c9c71f6cb479673ea7843b526fb4`.
