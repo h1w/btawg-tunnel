@@ -3380,3 +3380,33 @@ observer loss, not network loss. Do not select a causal
 packet-path change using these incomplete joins.
 Raw trace summary SHA-256
 `b89ce8face1527baeaae3de6bf51a6c00d16f54f3294b6c2c67c6f38828be5df`.
+
+### Independent stock replays establish the next loss-recovery controls
+
+The immutable `b081ef3` archive was replayed independently
+under the race detector in `t24c`. Both source and result
+manifests passed, and the complete suite reproduced
+63.407 Mbps clean, 0.966/0.818 Mbps on the two cold 1%
+seeds, and 7.896 Mbps on the 10 Mbps capacity control.
+This confirms the modeled rate collapse without waiting
+for an RTO and provides frozen controls for ACK-paced
+sender refill. It is not a newer transport result.
+Independent replay SHA-256
+`0875289a63b1af16879baef8dd67952956b02c0f83363c1a0955cfc7ee3ec47f`.
+
+The independent `t24d` race replay of `e9caa04` ran each
+native AWG clustered-erasure test five times. With both
+parity rows intact, the existing decoder recovered two
+adjacent originals in a group and did not report duplicate
+recoveries when the originals arrived late. A group with
+three erased originals did not decode until one original
+arrived, reducing the unresolved set to two. The proof
+uses short originals and deliberate erasures. It does not
+show that sampled missing IDs are adjacent, that parity
+survives the same burst, or that a faster activation rule
+will improve goodput. The candidate must preserve the
+forward-queue veto, reject normal reordering, account for
+repair bytes and activation, and then pass the real
+bidirectional pressure gate before any promotion.
+Independent replay SHA-256
+`9962c6e09a88559848aa79c4b20abe83702585aaf7e40be69cee7e5e3a68eead`.
