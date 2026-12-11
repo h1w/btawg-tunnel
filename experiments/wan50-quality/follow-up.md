@@ -3854,3 +3854,27 @@ Socket telemetry SHA-256
 `be57bb5261f3411b5e7d9e860fe127acf213ad0bc59555300e6683085a8db7f3`.
 Raw summary SHA-256
 `1c430a4829d399fc18b27120de1924a635a9a70c0d1712f837289852aa0f91c9`.
+
+#### Outstanding bytes persist through the active sender window
+
+The six bracketing clock markers share a monotonic time namespace.
+Their wall-minus-monotonic offsets span 25.8 µs; their median maps
+the exact sender window onto the packet timestamps. The client
+TUN emitted 29,010,404 forward TCP bytes in those eight seconds.
+The hub TUN and origin each observed 22,375,352. At +6.557 s,
+7,971,942 bytes had crossed the client TUN but not the hub TUN.
+At cutoff, 6,635,058 remained outstanding. This counts all
+buffered and in-flight bytes between the boundaries, not the
+occupancy of any one queue. In particular it is distinct from
+the bytes still unsent by the inner TCP socket.
+
+The separate emulated bottleneck FIFO reached a sampled
+85 frames / 128,690 B. At 150 Mbps that is about 6.9 ms of
+serialization, not enough to directly account for the observed
+delay. Loss at the FIFO can still cause delayed later recovery.
+The 40 complete ICMP capture paths show 1,687.615 ms forward
+TUN-to-TUN p95, versus 339.479 ms in reverse. This is diagnostic
+path timing, not the qualification population p95. The next
+useful measurement is stable byte identity across client
+carrier enqueue/write and hub ordered release. A smaller
+socket buffer alone cannot establish what those bytes waited on.
