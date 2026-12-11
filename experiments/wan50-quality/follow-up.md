@@ -3963,3 +3963,40 @@ Independent log SHA-256
 `77945a061c7c33f9d9c8697dd2cb188d7f0916e819072faad1131a5aaece7711`.
 Matched rows SHA-256
 `783de035d3a7d86802d6febd8d2c72c6127dc15a6ff7722e5c970a5373d63a34`.
+
+### Keeping a useful-BDP window available exposes a second µTP limit
+
+Independent offline race replay `t25d` of `580a440` reproduced
+all five fixed-flight model rows exactly. The diagnostic sets
+the native window to 1,250,000 B and restores it after
+native ACK and timeout processing. All retries still pay for
+the same finite wire/queue service. The override is a fixture
+control, not a deployable congestion policy.
+
+| Model scenario | Stock ordered Mbps | Fixed-capacity ordered Mbps |
+|---|---:|---:|
+| Clean | 63.407 | 48.695 |
+| 1% in each direction and 44 Mbps burst peer, 47031/147031 | 0.599 | 13.953 |
+| 1% in each direction and 44 Mbps burst peer, 47077/147077 | 0.745 | 12.316 |
+| 1% in each direction, no peer, 47031/147031 | 0.966 | 18.305 |
+| 1% in each direction, no peer, 47077/147077 | 0.818 | 26.178 |
+
+An ordered prefix hole was active for 6.17–6.83 seconds
+of each eight-second loss window. Under the burst peer the
+fixed-capacity arm also dropped 5.21–6.25 MB at the FIFO.
+The capacity override establishes that native window
+collapse is a major rate limiter, but the improvement does
+not remove the long in-order stalls. The one tested capacity
+misses 50 Mbps even clean, so the recorded rates are not
+a hard upper bound for native µTP or for other window sizes.
+Keep the next control separate from any product candidate:
+first calibrate a clean capacity above 50, then test whether
+repair timing, charged to the same wire, removes enough of
+the ordered service deficit.
+
+Worker race log SHA-256
+`c7f566e19f498eae428e716699753137ce0e361a040b4a82f1b6a987897ced6e`.
+Independent log SHA-256
+`71afae2de63aba89084337a6feea80537a7a387c84ea8d549a20e229b6276add`.
+Exact matched rows SHA-256
+`c86bc1806cda36a3ffaceaae99f6322fa66521d91812eae5bab564a80e94d613`.
