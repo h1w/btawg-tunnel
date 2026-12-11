@@ -368,3 +368,18 @@ stock policy stops between coding, tagged send, sibling admission and
 peer delivery, so an actual repair can be observed before evaluating
 performance. Raw pair SHA-256
 `c0a61566b44622293e850d18cca37f98cd0eb07a3ac034f0f5b7af9ecb5f7b80`.
+
+Revision `9a8f4e1` stages bounded observations for that chain. The
+stock cold proactive path is restricted to native AWG/UDP. On Ext/TCP,
+adaptive coding instead needs a live wide lease and a fresh receiver
+grant from inner loss evidence. Outer TCP can delay an entire burst
+while hiding its segment losses at that interface. This is a plausible
+reason for an armed but unexercised repair, not a diagnosis of the old
+run's exact predicate. The staged trace separates encoder inputs and
+queued pieces, genuine tags and scope checks, sibling admission, and
+decoder receipt/reconstruction on the other endpoint. Admission is
+not write completion or release, and unmatched aggregate counters do
+not join a specific piece. Archive staging and focused offline Bind
+and reporter tests passed. A separate live held-codeword positive
+control would establish a mechanism, not a score for stock adaptive
+activation or the 200 ms/1% workload.
