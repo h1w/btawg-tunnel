@@ -1514,3 +1514,17 @@ verified throughput measurement. The final qdisc samples in both
 arms still contained packets, so do not claim a drained benchmark.
 
 Raw `shaped-file-pair.log` SHA-256 `0aea9d504e58797b5afad0b63444a1707bbcae6cf6a36bd2ba6c289c721bdcb2`.
+
+The follow-up rejected a TLS receive-buffer drain as the primary
+fix: the client had zero buffered Req slots when the carrier
+closed. In `63ea29c`, disabling and attesting TSO/GSO/GRO on both
+private veth endpoints kept the emulator packet-granular. The
+hub closed with 7,699,003 B in the TCP output queue. The client
+reported a peer reset and EOF after only 14,169,720 of 16,777,216
+B, again without a download receipt. Both netem qdiscs drained.
+This identifies the hub's early raw socket close and pending
+TCP output, not a local TLS read queue that only needs draining.
+No application RTT or qualifying rate was measured.
+
+Raw `shaped-tail-observe.log` SHA-256 `9c7e157746e7eb8cd5f94599a370984eb3f35e9a7bd781d6552dd3ae541e8b22`.
+Raw `shaped-packet-tail.log` SHA-256 `970c43c76b54b8dcc5c3afba82b3aba13564a08720900603391d29452a4fc448`.
