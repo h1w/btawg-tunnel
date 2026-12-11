@@ -1417,3 +1417,25 @@ protected-path test a falsifiable requirement. Lowering parity
 overhead cannot by itself make 1 MiB of retained credit sufficient.
 
 Raw `host-race.log` SHA-256 `e487aeae83d4118c2b6ff40f9d89f0b2bbeb6bbfa7e1c64475702b8a3360970e`.
+
+## TLS Ext/TCP repair alone fails on two archived send schedules
+
+The archive replay holds first-departure service and non-wire work
+fixed for the primary relay-on capture and an independent noqueue
+capture. Counting all recorded h2c attempts, retries and even
+maximum possible headers as useful gives only 35.868 and 31.904
+Mbps in the respective eight-second windows. Counting a further
+second of recorded bytes toward the same eight seconds still
+gives only 44.356 and 40.996 Mbps. This bounds the fixed send tapes,
+not the capacity of the link or a sender with a different schedule.
+
+Even free perfect arrival at first departure, with rejected probes
+optimistically counted as zero, leaves modeled p95 at 277.324 and
+247.620 ms. On these two tapes, charged early copies and one/two-row
+replay do not approach the gate either. The model does not recompute
+TCP feedback, offered rate, segmentation or kernel timing. Therefore
+fixing just missing ranges while preserving the original sending
+schedule is not the next live candidate. This is not a new WAN run
+or a general limit for TLS Ext/TCP.
+
+Raw `result-v1.json` SHA-256 `faba631b5c5edfce3bf66374f7153b54e930e096e42dad452befb143528384ca`.
