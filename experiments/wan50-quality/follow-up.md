@@ -1333,6 +1333,22 @@ Combined and delay-only `pair-readback.json` SHA-256 values
 `dfc322bd5d4777157f2d3bf1e7aea575f3c0e78207209048f5e427d94c191c0e` and
 `c7e21899825ccd0238750c6bcb4f32afa06fe2dd45c6b2fc35117c95bfcf1acf`.
 
+The `a38da2c` launcher-only correction added distinct scratch roots
+and empty-only cleanup, leaving binaries and scoring unchanged. The
+new 200 ms / zero-loss pair verified both cold SOCKS downloads with
+40/40 probes and drained netem. Origin pacing changed 48.291 to
+19.709 Mbps, loaded p95 262 to 220 ms and internal engine-full drops
+709 to zero. The origin and hub TUN peak counts in the 550 µs window
+went from 271/271 to 4/8 estimated segments. No sampled WAN or endpoint
+queue displaced the drops. The paced writer made 4,145 attempts and
+skipped 648 slots due to unsent data. This intervention relieved the
+observed bursts by delivering much less data, not while sustaining the
+required rate. Reject it, including as a fix for the combined profile
+where the unpaced engine never filled.
+
+Corrected launcher seal SHA-256 `bd435e9996cd55e2a5b01b5ee902b22279874813212e896e899d85a0a4dcbc88`.
+Raw `pair-readback.json` SHA-256 `d31bd886a1373a3e67bba737dc13740ab5de883d6d682f737faa0cafc8196615`.
+
 ## Synthetic TLS Req split-prefix repair on one finite service
 
 The `72e305e` offline model uses the observed gap size and split,
