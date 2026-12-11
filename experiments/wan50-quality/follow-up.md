@@ -1234,3 +1234,28 @@ The preceding v1 remains a recorded failed run.
 
 Fixture SHA-256 `4299086905b38879f3203e94c5658f543bf9f2c77b49b40d7faa365d15d5a89e`.
 Raw `witness-race.log` SHA-256 `c0c7a42e7f4c67a72f3cdad8ac7777fe1aa2dd1eed376258ca3365cf673128bc`.
+
+## TLS Req/TCP combined-loss piece-to-TUN witness is censored
+
+The independently compiled `0900f7a` fixture observed stock TLS
+Req/TCP without a treatment. One cold eight-second real SOCKS/TUN
+run in each direction used 100 ms / 1% configured before attach
+in both WAN directions, seed 47031/147031. Both transfers verified
+SHA, returned 40/40 probes and drained netem; neither recorded
+hub-engine queue drops.
+
+| Direction | Verified Mbps | Loaded ping p95 / max (ms) | Realized loss c2h / h2c |
+|---|---:|---:|---:|
+| Download | 4.766 | 799 / 869 | 1.1593% / 1.0549% |
+| Upload | 14.409 | 781 / 858 | 0.9556% / 1.0552% |
+
+Both sealed timing reductions stopped at a stale or inconsistent
+kernel timestamp. Saved headers and Req/TUN metadata do not make
+the end-to-end attribution valid on their own. Keep the two
+independently verified receipts and the observer censor separate.
+No new recovery mechanism is attributed or qualified by this run.
+
+Assembly SHA-256 `529e6f123714bf30148276d1491f5d34934ceb1b31efa70f3251fc741c58bce1`.
+Raw `summary.tsv` SHA-256 `c169cacdfc33e2f0c6803cd44eda9e9949f4cc0e5dde446747719152fec7c5eb`.
+Down/up reducer SHA-256 values `5c57c84cfd91dcda9b5fefb1e675dd0316d0ae1513e56a42b2dcceef5b892222`
+and `945310bd08500b540f0a8beb4b08db3047a90508fe0e5bd1176ce8de98166dc3`.
