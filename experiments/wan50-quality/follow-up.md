@@ -275,3 +275,40 @@ AWG Req/TCP and TLS Ext/TCP. Keep the final 200 ms / 1% gate unchanged.
   not improve the covered contiguous prefix over native. The model
   omits real TCP congestion control and is not a WAN score. Raw result
   SHA-256 `58f63b21b206f4bc526093b0cb46bcd65367415395a5c22fd4fff5719d968ee2`.
+
+In `7022263`, even four data lanes plus one independent repair lane
+recover at most one fully blocked data lane with the stock 8+2 codec.
+Eight data lanes are required to cover arbitrary *two* blocked data
+lanes at that rank, with complete repair rows and a healthy repair lane.
+Actual-code tests additionally exercised old-original cache eviction and
+the inner authenticated control replay horizon. A favorable framing
+estimate already requires 68.71 sealed Mbps for 50 useful Mbps, before
+outer record and TCP overhead. No larger group was launched. Do not
+count a different unordered protocol as Ext/TCP qualification.
+
+### Observed cold pacing of AWG Req/TCP
+
+In the earlier delay-only real download `req-release-awg-47031`, five
+2,456-byte inner ranges entered the hub TUN from +101.373 to +101.444 ms
+relative to the scoring gate. The matching outer tuple emitted pairs
+of 1,448-byte payload segments beginning at +103.655, +117.675, +131.687,
++145.694, +159.694, +173.717 and +187.729 ms. The final pair's second
+segment was short. Client WAN received that cadence about 100 ms later.
+Approximately 1.65 Mbps for two full segments per 14 ms matches the
+early hub BBR socket pacing readback of 1,653,568 bit/s. This associates
+the initial delivery spread with outer sender pacing before the shaped
+crossing, without inferring an encrypted byte mapping.
+
+The origin had queued data, initial elevated RTT and slower congestion
+window growth after 1.67 s. Its recorded receive-window-limited time
+stayed at 35 ms from that point, while the client's advertised window
+had already grown to about 1 MB. That is not evidence that a bigger
+client receive buffer would fix the run. The early pacing association
+does not quantify its effect on the full eight seconds. Isolate that
+effect with an accountable cold sender A/B before drawing a conclusion.
+Do not treat a warm carrier or an origin policy change as a deployable
+correction for arbitrary destinations.
+
+Source `awg-req-tcp--delay--down--47031--stock.0001`. Raw `result.json`
+SHA-256 is `4b9130d2e5e7eab5b1ccfbf67eb53d59928514fef7b334a652aea99da0aaa0cf`.
+Socket-sample file SHA-256 is `39b04cd718767cbeb6e680f9bb9b53974ed6ef68447a47ec14a6b93bf3b768c2`.
