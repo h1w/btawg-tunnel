@@ -804,3 +804,30 @@ adds about 7.8 Mbps of forward metadata at 50 Mbps of µTP payload.
 Keep the cold-start mechanism, steady credit lifecycle and wire budget
 as separate proof obligations. Do not select a larger congestion-window
 floor to bypass any of them.
+
+## TLS Ext/TCP full-window observation hit a mixed-direction order guard
+
+The sealed `953e277` observer ran one cold relay-on TLS Ext/TCP SOCKS
+download with the existing 80 Mbps inner cap, 200 ms RTT and 1% loss
+independently in each WAN direction. The application verified 21,861,008
+B at 14.143 Mbps, with 40/40 replies, loaded p95/max 588/604 ms,
+201.274 ms ready RTT and a drained link. Realized loss was 1.2166% and
+1.1179%. This independently valid receipt is below target. Its difference
+from the earlier 35.147 Mbps scoped relay run is not an estimate of
+observer overhead without a matched comparison.
+
+The originally sealed reducer censored the timing attribution at the
+hub WAN hook. Inspection of the immutable 40,862 header records found
+one correct outer port throughout, monotonic dequeue time, and no
+backward timestamps within a direction on either tap. Interleaving
+directions produced three backwards timestamp steps on client WAN
+(largest 1.885 µs) and thirteen on hub WAN (largest 26.121 µs).
+Neither capture reported socket drops, omissions or missing timestamps.
+An offline reducer can check each direction separately while retaining
+per-record clock brackets and treating overlapping cross-direction
+times as ambiguous. The original censor stands. It proves neither an
+ordered-delay bound nor an improvement under loss.
+
+Manifest SHA-256 `b054b205d3641b23436ed111f4ce8200c15871327b6edfc1ae2430232df0652a`.
+Raw `summary.tsv` SHA-256 `7be0a97c48e085f07a8bf2c458fa35052f3ca1ef47da08eb9737c5b8bfa348dd`.
+Raw `ordered-release.json` SHA-256 `f47b1fa1a963c6ac86dea28f2cd724f8dba1071862d5512f99adfb3d9d47c412`.
