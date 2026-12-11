@@ -1286,3 +1286,26 @@ is a loaded ping, a full unambiguous recovery join, or a treatment
 comparison.
 
 Raw `postflight-prefix-joins.json` SHA-256 `9c355b6f6287924f954a7d57c48c846d2bf0477412b8b28e86d17259c859c6c6`.
+
+## µTP repair delivers bytes but does not restore post-cut flight
+
+The socket-free event-clock proof at `2806534` used real archived
+stock µTP accounting, one controlled 12-loss cohort, a shared 72 Mbps
+serializer and 200 ms RTT. It is not a WAN benchmark. In the pinned
+arm, the sender rejected a fresh receipt when later openings had moved
+its live end past the old receipt window. The receipt-relative test
+arm reproduced a different blocker: a stock congestion cut left a
+partially written codeword waiting 40.686 ms and four held originals
+expired under the unchanged 40 ms limit.
+
+The whole-codeword test arm separated that submission dependency from
+post-cut capacity. It verified 5,705,280 ordered bytes including
+lead-in and drain and delivered all competing peer bytes, with no
+serializer drops. After the genuine 2,097,152 → 1,048,576 B window
+cut, the three 200 ms intervals delivered 342,720, 1,028,160 and
+1,028,160 newly admitted and verified bytes, short of the required
+1,250,000 in each. Previously admitted flight and later drain were
+excluded. This rules out the tested submission/repair combination as
+a sustained-rate solution at stock response, not every µTP strategy.
+
+Raw `offline-race.log` SHA-256 `0ea8e6a4d9ea4a51c45a11da93b57bcf0a4a1a4dcbf27c0399e9a2115cca9914`.
