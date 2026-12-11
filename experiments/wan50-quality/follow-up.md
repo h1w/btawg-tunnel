@@ -3757,3 +3757,28 @@ Summary SHA-256 legacy
 `5cfffdc11267cc1430fccc12ebfeeede5c05d951dbb2ce05051fded73801f8c0`.
 Summary SHA-256 sendmmsg
 `baa150d9d9ab843e2ccfa9b1ec9da199c3e35dd2fcda025c137d72f008600524`.
+
+### Frozen TLS Ext/TCP send service cannot be repaired into 50 Mbps
+
+Independent offline replay `t253` verified the `5fb9006`
+build manifest, passed all seven replay unit tests and
+reproduced the sealed result byte for byte. It uses two
+different recorded 200 ms / 1%-each cold downloads of the
+guarded TCP relay, not the deliberate 150 Mbps pressure profile.
+The second trace is a different loss trajectory, not a
+different seed. Observed application receipts were
+32.206/30.961 Mbps, with p95 599/597 ms.
+
+Even treating every recorded outbound wire byte as application
+payload and crediting nine seconds of departures to an
+eight-second score, the two captures offer at most
+44.356/40.996 MB, less than the 50 MB required. With costless
+first departures and no repair overhead, modeled p95 remains
+277.324/247.620 ms. Charging copies or parity against those
+same departure slots cannot hit the requested pair of goals.
+This rejects only repair added to a **fixed send schedule**.
+It is not a bound on physical link capacity or proof about a
+candidate that changes sender flight or packet release times.
+
+Verified reproduction JSON SHA-256
+`faba631b5c5edfce3bf66374f7153b54e930e096e42dad452befb143528384ca`.
