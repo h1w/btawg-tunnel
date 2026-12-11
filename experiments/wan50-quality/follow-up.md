@@ -1031,3 +1031,31 @@ is only 41.94 Mbps of ideal flight capacity before overhead. The test
 showed a short next block, not sustained target-rate recovery. The
 clean lead-in is not a WAN cold test. Keep the retirement, congestion
 and actual paced wire validation separate before promoting any change.
+
+## TLS Req/TCP stalls under loss without exhausting request credits
+
+The stock-only `8d79698` observer ran one cold real SOCKS/TUN case per
+direction at 200 ms RTT and 1% independently seeded loss per WAN
+direction. Both single transfers retained the authenticated TLS Req
+carrier, used an eight-second send window, verified the SHA receipt,
+answered 40/40 pings and drained netem. Local qdisc and hub-engine
+drop deltas were zero.
+
+| Direction | SHA-verified Mbps | Loaded ping p95 / max (ms) | Loaded ACK plateau time | Overlap with recovery samples | Observed empty-credit time |
+|---|---:|---:|---:|---:|---:|
+| Down | 3.038 | 612 / 760 | 3,482 ms | 2,397 ms | 0 ms |
+| Up | 15.153 | 849 / 958 | 2,156 ms | 1,955 ms | 0 ms |
+
+Most loaded ACK plateau time coincided with queued or in-flight outer
+data. Neither endpoint recorded a demanded empty-credit wait above
+the observer's 1 ms threshold in either case. Only small writer stalls
+appeared. This favors investigating ordered outer loss recovery over
+enlarging the fixed Req credit window. These are sample overlaps, not
+causal assignments to individual late pings. Both directions remain
+well below qualification. No relay or production option changed.
+
+Fixture binary SHA-256 `e2b84141db8fc37f25ecd2fc9c79c0fe1b49ffed2aef1951e7ba36b12166ed07`.
+Raw `summary.tsv` SHA-256 `9732ed9008ab0198bf59bdda6b4935f8fc3bd400f2a060f09b3bf1d6220fbdaa`.
+Raw down/up readbacks SHA-256
+`0501a73baad68dc5dc1733c37f070207d34f82829d8e035cba6d7191b1b32ff9` and
+`59c207ad41c8a0234a6e1943b316155e40895f7ac4bfadca9dccfdc031303fd9`.
