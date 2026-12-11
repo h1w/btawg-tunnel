@@ -1193,3 +1193,26 @@ replays below 0.85 Mbps in their final eight seconds. During the
 modeled capacity contraction, the second flow got 22.4% of its
 isolated service over the first 400 ms in both arms. These are replay
 bounds, not WAN measurements. The candidate stays out of live builds.
+
+## AWG Req/TCP 64 initial credits did not meet the latency target
+
+The sealed 32→64 pair ran one cold eight-second SOCKS download per
+arm, seed 47031 at 200 ms RTT without injected loss. Both endpoints
+used the assigned initial window. Both SHA receipts verified, all
+40 loaded probes replied, there were no reported local or netem
+drops, and netem drained.
+
+| Initial grant window | Verified Mbps | Loaded ping p95 / max (ms) |
+|---|---:|---:|
+| 32 | 57.269 | 243 / 312 |
+| 64 | 57.528 | 229 / 299 |
+
+Neither arm reproduced the earlier hub grant wait, so the pair
+did not exercise its primary mechanism. Client grant wait during
+readiness was 16.592 ms worse and the origin-side hub receive queue's
+p95 service-time estimate grew 45.715 ms. The throughput change was
+0.259 Mbps and p95 stayed above 220 ms even without loss. No promotion
+or combined-loss trial follows.
+
+Seal SHA-256 `dc723635f5dabf724dd0b4439f9cdc56add962e0443ffff8282e1af41073c0eb`.
+Raw `req-relay-initial-credit-pair.json` SHA-256 `2d21cab8887022864c359e5d39fbdd37ec6a08904f54320f34ade02d5aede12d`.
