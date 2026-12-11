@@ -2916,3 +2916,33 @@ this case, without relaxing the rate or overlap gate.
 Raw down/up `result.json` SHA-256 respectively
 `b7dc0287746410da42cc3cf1aea2ffa0cfc3096f62a27a879b5aef02338888b9`
 and `5e787ba5cf6d1354ca298b8a2c5ed28c7ea30299e7c899a14847fbc1cd982d1b`.
+
+### Exact SOCKS5/AWG Req/TCP pressure cells miss speed and p95
+
+The reporting-only matrix revision `d64ea04` preserves loaded
+probe evidence and the active sender's observed congestion control.
+It did not change the waveform, FIFO or netem impairment. Both
+stock production `de769cf` cells used 47031/147031, an exact
+eight-second sender gate and the same 150 Mbps / 86-frame
+bottleneck. Verified application throughput includes receipt
+and drain time.
+
+| Direction | SHA-verified Mbps | Probes | Scheduled-population ICMP p95 | In-window FIFO drops | Separate netem drops c2h/h2c |
+|---|---:|---:|---:|---:|---:|
+| Download `t231` | 2.223 | 40 / 40 | 762.764 ms | 2,163 | 31 / 338 |
+| Upload `t230` | 13.033 | 40 / 40 | 995.717 ms | 7,998 | 357 / 77 |
+
+Both cells verified concurrent pressure and postflight drains,
+with 43.876/43.821 Mbps accepted competitor offer, five/six
+probes in burst intervals and zero hub engine drops. The
+observed application senders were CUBIC at the origin on
+download and Reno at the client on upload. The upload worker
+also recorded median client-inner sRTT 526.4 ms versus
+201.2 ms on the client outer TCP, separate from the ICMP p95.
+The gaps in these socket estimators do not localize a
+specific held packet.
+
+Bundle manifest SHA-256 `642b275ce6aca42f8166cc6fae25018af787efcaec34839ad4e0ce7b757edd77`.
+Down/up summary SHA-256 respectively
+`0aa0f15dedea2bd15ad7091bdd081d3a1496948b0264476daf38bcd7c80f723c`
+and `472ba26a234c250bcf38966e4314bac0a0a25f296dc349d3995ef636c77a7439`.
