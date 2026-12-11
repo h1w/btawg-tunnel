@@ -896,3 +896,22 @@ joining the unmodified probe path to a particular repair. No replay or
 new traffic was used in this reduction.
 
 Raw `postflight-demux.json` SHA-256 `43117215cd9f9db49dd3feae35e5a4ae76f6383d2586a554181823c8c16daa55`.
+
+## The Ext/TCP burst capture does not support a blind TUN rate cap
+
+Reanalysis of the sealed `3ddad9c` pressure run found that the 95
+drop-bearing GSO reads began at median depth 254 out of 256. The median
+gap between pressure-batch returns was 48 µs. Across 486 matched
+in-window marks, the local writer syscall p95 was 38 µs, while
+write-to-frame p95 was 114.035 ms and sampled router residence p95 was
+1.083 ms. The hub TUN qdisc showed no drops or backlog at its ten
+snapshots. Those snapshots do not resolve sub-millisecond bursts.
+
+The busiest recorded 20 ms offer bin carried 2.19 MB. Feeding the
+same offered bytes to an ideal 100 Mbps pacer would leave at least
+2.16 MB at one bin boundary, about 173 ms of service. This does not
+predict the response of TCP to pacing, but it rules out treating mere
+queue relocation as a gain. A GSO skb may still be a single qdisc
+release unit. Before selecting a treatment, reconcile its actual
+segment-release burst with router admission and downstream service,
+and verify that pacing does not introduce another standing queue.
