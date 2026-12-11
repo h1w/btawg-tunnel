@@ -1517,9 +1517,9 @@ Raw `shaped-file-pair.log` SHA-256 `0aea9d504e58797b5afad0b63444a1707bbcae6cf6a3
 
 The follow-up rejected a TLS receive-buffer drain as the primary
 fix: the client had zero buffered Req slots when the carrier
-closed. In `63ea29c`, disabling and attesting TSO/GSO/GRO on both
-private veth endpoints kept the emulator packet-granular. The
-hub closed with 7,699,003 B in the TCP output queue. The client
+closed. `63ea29c` disabled and verified TSO/GSO/GRO on both private
+veth endpoints, but later counters did not prove the sampling unit.
+The hub closed with 7,699,003 B in the TCP output queue. The client
 reported a peer reset and EOF after only 14,169,720 of 16,777,216
 B, again without a download receipt. Both netem qdiscs drained.
 This identifies the hub's early raw socket close and pending
@@ -1541,13 +1541,13 @@ The overall arm still failed: sampled origin output was 1,541,160 B
 against the nominal 1,523,200 B send-buffer value, and netem had
 backlog at cleanup. It did not measure loaded application p95.
 The earlier TUN receipt used stock veth offloads, so it is not a
-matched control for this packet-granular result. Keep the receipt
+matched control for this offloads-off result. Keep the receipt
 and measured timing without scoring either as a qualifying pass.
 
 Raw `shaped-close-control.log` SHA-256 `2e7ee1d8704e150bb850948bd7b2ddcc488bf31cd138c686d049d54cb70855f1`.
 
-The `336a349` same-binary pair then used the same packet-granular
-settings in both arms. Both downloads were 16 MiB and both
+The `336a349` same-binary pair then verified the same offload controls
+in both arms. Both downloads were 16 MiB and both
 256 KiB uploads completed. The two SHA receipts and both EOFs
 verified in each arm. The two netem qdiscs drained after each
 receipt, without adding their drain time to the download or cold
@@ -1581,7 +1581,7 @@ receipts and both endpoint drains, with in-process coordination. It adds
 no on-wire receipt or production completion guarantee.
 
 The `da842f5` integration took that exact state machine through the
-same isolated packet-granular path as `336a349` (pre-attach 100 ms and
+same isolated offloads-off path as `336a349` (pre-attach 100 ms and
 1% per leg, seeds 47031/147031, no TSO/GSO/GRO). It ran B only, so it
 is not another paired comparison. Both fixed receipts verified (16 MiB
 down, 256 KiB up), both TLS ends drained, both netem backlogs cleared,
@@ -1665,7 +1665,7 @@ MPTCP, but qdisc sent packet counters were 45,194 and 69,312. Both
 veths had verified TSO/GSO/GRO off before and after the traffic.
 The event incidence was 0.962% and 1.074%; that does not prove
 independent 1% loss per on-wire segment. This also applies to the
-previous TLS Req file pilot descriptions of packet-granular shaping:
+previous TLS Req file pilot with offloads off:
 feature readback confirms the settings, not the sampling unit. For
 example, `t1wj` on the hub recorded 3,131 delayed events and 20,170
 sent packets. Use this A/B to prioritize a real SOCKS control, not
