@@ -2539,3 +2539,38 @@ Binary SHA-256 `056486be4c55c325494e2ef6ab720c184bed6db715f68a2a7361e2a7622352d6
 Summary TSV SHA-256 47031 and 47032 respectively
 `1116bed9add5de9ba5ffb33523adbb4ea07868057880ee1d5ffd8ed5c74b0758`
 and `69a059fa9272ac2a9b74be85c35507fd39ffc33991e62aae57d04eb951f44bd3`.
+
+### µTP rate-growth intervention stalls under cold independent loss
+
+Independently replayed sealed `7647b47f52cc11a003ec486eae77ca846e60e5c6`
+in `t210`. Both arms start with the actual vendored sender's 1,382 B
+cold window, the same native loss handling, same eight-second DATA
+offer, 72 Mbps finite serializers, and independent seeded 1% forward
+and reverse erasures (47031/147031). Peer traffic is separately
+charged. Changed send order means the seeded random indices need not
+erase the same DATA sequence in both arms. Growth uses the previous
+test-only oracle inputs, not stock sender observations.
+
+With an 8 Mbps peer and no queue drops, the receiver read 1,193,220 B
+stock vs 1,299,060 B treatment, or 1.193 vs 1.299 Mbps. Despite the
+8.9% total increase, the treatment has seven consecutive 200 ms bins
+without an ordered read from 3.6 to 5.0 s, and one additional later
+zero bin. The stock run has no zero bins under this seed. This is a
+receiver progress gap at that sampling resolution, not measured
+application RTT p95 and not proof of one particular lost packet.
+The recorded ACK RTT shadow was 201 vs 207 ms. The candidate must not
+be selected on total bytes while this tail worsens.
+
+A separate deliberately oversized peer offer (100 Mbps into the
+72 Mbps serializer) provides an overflow mechanism control only.
+Both arms show 29,908,500 B of FIFO drops, 11.999 ms maximum dwell,
+and only 1,260 ordered bytes during the 8 s window. Growth added zero
+bytes of window. This control does not provision headroom for 50 Mbps,
+does not represent a scored stress profile, and is not a fairness win.
+The next diagnostic should attribute the first long read gap to the
+oldest unmet DATA sequence, its repair and later release, under
+matched event controls rather than treating shifted random ordinal
+positions as causation. No production code or shaped fixture changed.
+
+Independent replay SHA-256
+`25f0d452ff0bdaf904bbc4ff490a5089d838c14a7e6f2e7f3105c5b676a22176`.
