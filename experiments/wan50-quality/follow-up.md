@@ -3169,3 +3169,28 @@ Bundle manifest SHA-256 `bc7e0fc07f354c962b9a1e80a830721be5cc647721dc64c7532c25e
 Raw down/up `udp-queue-live.jsonl` SHA-256
 `9bf5240936673d1f1855fd020df52044830a4b13777566ebc76c0443878366c2`
 and `46a5be165bbdf99136c19e307688d19e07e0dbeb6e0fd34e580e5b0f441597fe`.
+
+### TLS Req/TCP measured write-release treatment did not run
+
+Sealed `641a086`, serial host run `t23v`, tested the
+lab's authenticated direct TLS byte relay after SOCKS.
+The profile kept 100 ms / 1% in each direction and the
+47031/147031 seeds without deliberate FIFO overflow. The
+control body verified 55,705,600 bytes with **32.999 Mbps
+cold**, **47.038 Mbps active** and **1,958.586 ms same-stream
+app p95** with 40/40 replies. Both directional netem queues
+drained, and sampled origin unsent bytes reached 4,194,392,
+88 B above the unchanged 4 MiB notsent guard. The control
+failed its guard, so the treatment arm never ran. There is
+no speed or delay delta and no production-path claim.
+
+For a second diagnostic, keep the same queue guard and
+calibrate a bounded origin sender identically in both arms
+before comparing the new release behavior. A prewrite
+threshold is not a hard backlog cap: one additional write
+chunk may enter, which the sealed fixture checks separately.
+Do not treat the slower short unshaped smoke as an impaired
+WAN score or waive production overflow qualification.
+
+Bundle manifest SHA-256 `c87d4182daa824b7a4c57b456feab095fb6a306a7bad0214dd1f2091eefc045c`.
+Raw shaped log SHA-256 `a74ca4e71e3c2e7c015841171c69df5e187d5838dd54ae9669a998eeafefba1c`.
