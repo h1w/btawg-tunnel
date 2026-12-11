@@ -3079,3 +3079,33 @@ receiver delivery is stalled behind an unrepaired hole.
 
 Independent replay log SHA-256
 `1d3339d60c6038f6e4d8b4240cea32a300b8dbbdba052f94310ef3f900963288`.
+
+### Exact SOCKS5/AWG Ext/µTP stalls under pressure on both transfers
+
+Serial host run `t23p` used the `d64ea04` reporting bundle
+with exact production `de769cf`, real SOCKS/TUN, 150 Mbps /
+86-frame queue, and independent 100 ms / 1% legs with seeds
+47031/147031. Each direction was a separate invocation, so
+an invalid row could not prevent execution of the other one.
+
+| Direction | Result | Loaded ICMP | Verified overflow |
+|---|---|---|---|
+| Download | 885,388 SHA-verified bytes in 14.024315 s, 0.505 Mbps | 37/40 replies, scheduled p95 censored | 1,996 FIFO drops, separate from 7/309 directional netem drops |
+| Upload | No verified receipt, origin timed out after 3,580,796 raw bytes | 19/40 replies, scheduled p95 censored | Not qualified |
+
+Download verified the eight-second overlap, with 43.605 Mbps
+of accepted competitor offers, five probes in burst
+intervals, drained queues and zero hub engine-drop delta.
+The reply-only p95 was 1,773.392 ms, not the scheduled
+population p95. Upload began and ended its sender window,
+but the origin did not receive EOF and the app timed out
+waiting for its receipt. Do not turn the partial upload
+count into throughput. The same unfiltered, singleton UDP
+socket-read error as `t23b` prevented live carrier socket
+observations (28 down, 16 up). It does not erase the valid
+download receipt, FIFO, or netem evidence, and it cannot
+localize a drop to a particular UDP socket.
+
+Raw down/up `result.json` SHA-256
+`454ab83f30507146f2116a04244cb7e3d97558c3992e30af502ba8c9cec4b18f`
+and `b9f90f46f1bef8e0c29cb6100833291d941cd3886d18b01dea11ebd5609f5380`.
