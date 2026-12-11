@@ -312,3 +312,43 @@ correction for arbitrary destinations.
 Source `awg-req-tcp--delay--down--47031--stock.0001`. Raw `result.json`
 SHA-256 is `4b9130d2e5e7eab5b1ccfbf67eb53d59928514fef7b334a652aea99da0aaa0cf`.
 Socket-sample file SHA-256 is `39b04cd718767cbeb6e680f9bb9b53974ed6ef68447a47ec14a6b93bf3b768c2`.
+
+### Two cold-window controls, both rejected
+
+Both comparisons used real single-flow SOCKS, the named carrier, the
+private TUN/NAT, shape before attach, an eight-second send window and
+seed 47031/147031 at **200 ms / no injected random loss**. The cells
+show verified Mbit/s / loaded p95 ms. Each arm answered 40/40 pings,
+drained netem and recorded zero netem or ordinary qdisc drops.
+
+| Isolated change | Direction | Stock | Treatment |
+|---|---|---:|---:|
+| AWG Req/TCP, hub outer BBR initial window 10 → 64 | Down | 19.282 / 229 | 18.790 / 235 |
+| AWG Req/TCP, hub outer BBR initial window 10 → 64 | Up | 54.384 / 236 | 41.805 / 258 |
+| TLS Ext/TCP, private origin CUBIC initial window 10 → 32 | Down | 20.006 / 226 | 9.576 / 289 |
+
+For Req/TCP, launcher `28286c6` used the same `de769cf` fixture in all
+arms. Pinned outer hub socket samples confirmed window 10 → 64 and
+initial pacing 1.652 → 10.573 Mbps while attaching. At the downlink
+gate the windows read 32 → 67. The first 12,280 contiguous bytes spread
+over 84.187 → 14.184 ms on the client TUN, and the first advancing TCP
+ACK at hub TUN moved from +326.936 to +304.650 ms. This is a separate
+positive TUN observation. The stock down WAN capture lost 53 records,
+and both up WAN captures lost records, so the complete trace verdict
+remains censored. All four SHA receipts are unaffected. A clearly
+faster first flight did not improve the eight-second transfer.
+
+For TLS Ext/TCP, observer `746eccc` and launcher `44b444d` verified the
+actual origin socket before its response. The default origin reached a
+window of 145 by +1.107 s, while the treatment reached 79 by +1.104 s.
+Neither origin reported retransmits and neither hub reported engine
+queue drops. The larger initial flight did not translate into sustained
+delivery. This does not isolate why growth diverged. The diagnostic
+route was scoped to the private origin and is not an operator-side fix
+for arbitrary SOCKS destinations.
+
+Raw Req `req-delay-floor-47031/summary.tsv` SHA-256
+`cc1f272c2c59167ec28dbe6be3152e9727d688e595343e1cac408420c7bc48a6`.
+Raw TLS `tls-cold-origin-window-47031-20261211T005454Z/pair-results.json`
+SHA-256 `1cf6feefc8011b8bbf3dbd35bfe325033f9d94b69450f1ab706afe5975f1973e`.
+Neither treatment is a qualification candidate or a production change.
