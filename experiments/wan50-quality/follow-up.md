@@ -1568,3 +1568,38 @@ result. The remaining work is a legitimate bounded app close and
 backpressure contract plus a real loaded RTT measurement.
 
 Raw `shaped-packet-pair.log` SHA-256 `9d9e7515ea3dca4930b58fe4ade6fe384d156cf64d06c70132bcf4d9f9df5d97`.
+
+### TLS Req/TCP owner-only close control
+
+The reviewed test-only owner state machine `f6f490a` passed the clean
+fixture with race detection. Both application directions reached SHA
+and EOF. Cases with an unenrolled peer, wrong TLS pin, or disallowed
+private destination still failed closed. Scoped TLS write deadlines do
+not reach the shared raw Req control writer after TLS half-close. The
+exclusive laboratory owner retires the sessions only after both app
+receipts and both endpoint drains, with in-process coordination. It adds
+no on-wire receipt or production completion guarantee.
+
+The `da842f5` integration took that exact state machine through the
+same isolated packet-granular path as `336a349` (pre-attach 100 ms and
+1% per leg, seeds 47031/147031, no TSO/GSO/GRO). It ran B only, so it
+is not another paired comparison. Both fixed receipts verified (16 MiB
+down, 256 KiB up), both TLS ends drained, both netem backlogs cleared,
+and the app did not hit the earlier premature reset/EOF. There was no
+poll or wait on raw outq to authorize close.
+
+The download took 2.863 s from its first byte (**46.881 Mbps**) and
+5.819 s cold (**23.065 Mbps**). The prior pre-pin owner snapshot
+`10df1ae` also verified both receipts and drained, at 42.879 body and
+22.226 cold Mbps. Both shaped tests retained the nominal origin queue
+comparison and exited 1 on that comparison (reviewed owner
+1,297,176 B vs 1,279,488 B). This check is not evidence that an actual
+packet was dropped because the origin queue overflowed. Neither test
+measured loaded p95 or a directional eight-second qualification window.
+This is a demonstrated lab mechanism for orderly completion of the
+exclusive byte path, not a production fix or a passed WAN50 row.
+
+Reviewed owner raw `owner-shaped-pinned-proof.log` SHA-256
+`b77a381085ddceeced8ae697930384356167872e0dfc2d231a04faf1ea940c2f`.
+The shaped input digest manifest SHA-256 is
+`172f2573df94cde2e50aaf2f76b3bde2ab0a57c3b54ee81c00ef220b60c03327`.
