@@ -1988,3 +1988,45 @@ Fixture SHA-256 `d6b494301aa9e7b3ff716bb11cb7d7e780a59a80d9723fe0588bc41463c3bf6
 Raw download / upload logs respectively
 `61cdef85bedbf72c7897700b9278b11c74ece4514283398e0211723fb7304303` and
 `c9ca1878b528af0d36d419952401597019ec0848844e9e63240564e5b76bbab5`.
+
+### Negotiated compact TLS Req byte chunks clear 50 Mbps in the active window
+
+`c7cf1f6` / `t1xy` ran a same-binary B-direct A/B on the calibrated
+200 ms RTT / 1% private link (47031/147031). Each endpoint attested the
+fixed compact 1,536 B transport block before TLS. The sole treatment
+changed opaque TLS stream fragmentation from the global 2,046 B to
+the negotiated useful 1,534 B. No Req frame format, credit threshold,
+AWG datagram, socket option, TLS policy, app load or owner changed.
+Pure tests reconstructed all of the exact 16,406 B specimen with
+17 actual Piece frames before treatment and 11 afterward, and rejected
+truncated Piece accounting and unsupported experimental transports.
+
+| Fixed compact byte path | In-window Mbps | Cold Mbps | Shared-stream app p95 | Hub outgoing serialized Piece bytes per ciphertext byte |
+|---|---:|---:|---:|---:|
+| Stock 2,046 B split | 39.911 | 30.449 | 1,787.191 ms | 1.605868 |
+| Negotiated 1,534 B split | 60.342 | 45.162 | 1,564.835 ms | 1.039000 |
+
+Both SHA confirmations and EOFs, all 40 in-window app probes/replies,
+existing queue bounds and symmetric B-owner drain passed. Both WAN
+qdiscs drained and had packet/event/drop accounting consistency in
+both arms. Actual c2h/h2c loss was 0.997%/1.097% stock and
+1.018%/1.101% fitted. Piece accounting measured 45,172 completed hub
+frames and 21,241 continuations on 43,572,332 ciphertext bytes in
+stock; 45,716 completed frames and zero continuations on 68,156,032
+ciphertext bytes in fitted. Actual complete frame counts matched the
+per-write prediction. The normalized ratio excludes reverse credit
+messages and TCP/IP headers; it is not overall wire utilization.
+
+The 51% active-window gain is a useful candidate and was not achieved
+by raising a queue or adding probe priority. Cold goodput was still
+below 50 and loaded app p95 was still well above 200 ms. One seed,
+download only, B-direct lab path only, app RTT rather than loaded
+ICMP. The stock packet-mode TUN pump calls TLS Write per IP packet
+(at most 1,420 B before TLS in the stock source), so the inefficient
+large-write split may not be exercised there. Do not infer the same
+gain for stock routed TUN, other carriers, upload, or production.
+No runtime code in `main` or default changed.
+
+Fixture SHA-256 `3b851aa76c1bec6d80f3f224fd9d3eef583c9b92aa05936d29746ce197cce8fe`.
+Raw `chunk-fit-v2-shaped-47031.log` SHA-256
+`77b37c7463e31200f9b1911ee23ce6039a6f8e58d260fc831c622471133b7ed6`.
