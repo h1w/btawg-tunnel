@@ -2769,3 +2769,32 @@ from 262 forward netem losses. Both netem stages drained. This is
 private topology evidence without a tunnel app or its loaded probes,
 not a combined-matrix result. Scratch runner SHA-256
 `103fe7073da56aa92ef87de93c9b8ba1ac4c8786b7347ca91e94c483c63c41a8`.
+
+### TLS Req/TCP echo trace finds delay on both sides of the origin write
+
+The locked private run `t229` used the `93a3b578c313e64200fbdf4fd683fbf095e324fe`
+fit-only TLS Req lab, verified origin SHA/EOF, and finished with all
+40 causal endpoint joins and drained netem. At 200 ms RTT and 1%
+in each direction (47031/147031), it delivered 58.900 Mbps down in
+the active window and 41.606 Mbps cold, with 1,799.496 ms same-stream
+application p95. This is the direct TLS byte path behind SOCKS, not
+the production TUN path, and it had no deliberate queue pressure.
+
+The rank-38 application probe (ID 2) spent **769.214 ms** between
+app write return and origin read, only 0.121 ms from origin read
+to echo write start, and another **1,030.097 ms** after that echo
+write returned. At the return the hub outer socket had 2,483,338
+unsent bytes. ID 38 instead spent **1,305.462 ms** after echo write
+with zero sampled hub unsent bytes and 2,973 unacked segments.
+A single unsent-buffer explanation does not cover both delays.
+
+IDs 0–2 were read by the application within half a millisecond
+of each other. ID 0 had spent 1,068.639 ms inside origin FIFO
+enqueue before the later probes were read at the origin. This
+timing warrants tracing whether the common FIFO couples origin
+reads to writer backpressure as well as tracing ordered release
+after the write. Sampled socket counts do not identify which
+specific TCP segment held any given echo.
+
+Fixture SHA-256 `410ad63db5a3ad156ce68dff55b64fd440724f0d86f3de18c29097d359a0bdc3`.
+Raw shaped log SHA-256 `fd4cbe2cef3eab54f93ee585c1f83fb0d15d7034fa670405d83c5d58981f6087`.
