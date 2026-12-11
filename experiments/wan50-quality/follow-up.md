@@ -2737,3 +2737,21 @@ fixture oracles. A recovery candidate must use sender-observable
 signals and preserve service to the competing flow under real queue
 pressure before any product integration. Independent replay log SHA-256
 `d25350a7abbea56a65bbdc7e9741e94dd16389189eeeeb5aa045648816549622`.
+
+### The primary 150 Mbps pressure emitter passes isolated calibration
+
+Independent private-veth check `t21x` tested only the generic matrix
+burst emitter, without any tunnel application or netem. The 150 Mbps
+HTB class and 86-frame PFIFO saw 29,061 accepted UDP frames over eight
+seconds at 43.9976 Mbps gross. All eight 150 ms bursts measured
+179.82–179.98 Mbps and the FIFO reported 2,237 drops, then an empty
+queue. The receiver was shut down at sender completion, so its
+26,801 events are not a full-drain accounting result. This checks that
+the chosen competitor can overflow the FIFO by itself without consuming
+more than about 44 Mbps of the 150 Mbps gross average capacity.
+
+The transmitter snapshot SHA-256 was
+`cf5ca074bec07a38643da61f22849fb1f4179ab9dfedbf15c86285de162d526d`.
+The combined matrix still needs the true sender window and loaded
+probe witness, the real path's SHA receipt, and independent seeded
+netem accounting. This standalone calibration is none of those.
