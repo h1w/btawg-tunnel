@@ -4157,9 +4157,13 @@ at +2.329 s versus +1.696 s. Its candidate uplink receiver
 promoted earlier, at +1.592 s versus +1.753 s. This rules
 out treating promotion time or a boost to cold flight alone
 as sufficient. A replacement needs to maintain service in
-the later pressure interval too. These are receiver TCP
-counters at observed sample times, not an additional set of
-qualifying transfer rates.
+the later pressure interval too. All twelve raw snapshots
+have one local receive activation and one peer-requested
+transmit activation, with zero corresponding deactivations
+in every arm. None of the observed late regressions can be
+attributed to repair switching off. These are receiver TCP
+counters at observed sample times and recovery event counts,
+not an additional set of qualifying transfer rates.
 
 ### Req/TCP loopback control separates a missing credit from a held writer
 
