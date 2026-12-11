@@ -1528,3 +1528,20 @@ No application RTT or qualifying rate was measured.
 
 Raw `shaped-tail-observe.log` SHA-256 `9c7e157746e7eb8cd5f94599a370984eb3f35e9a7bd781d6552dd3ae541e8b22`.
 Raw `shaped-packet-tail.log` SHA-256 `970c43c76b54b8dcc5c3afba82b3aba13564a08720900603391d29452a4fc448`.
+
+The bounded raw-close control at `43d1028` produced verified
+16 MiB and 256 KiB SHA receipts with both EOFs. The download body
+took 2.766 s (**48.522 Mbps**) and the cold time took 5.658 s
+(**23.722 Mbps** for the same download). The cleanup had entered
+with 6,273,886 B in raw output. The reader finished before that
+entire raw queue drained, which is why the test-only barrier is
+not an authenticated delivery protocol or release policy.
+
+The overall arm still failed: sampled origin output was 1,541,160 B
+against the nominal 1,523,200 B send-buffer value, and netem had
+backlog at cleanup. It did not measure loaded application p95.
+The earlier TUN receipt used stock veth offloads, so it is not a
+matched control for this packet-granular result. Keep the receipt
+and measured timing without scoring either as a qualifying pass.
+
+Raw `shaped-close-control.log` SHA-256 `2e7ee1d8704e150bb850948bd7b2ddcc488bf31cd138c686d049d54cb70855f1`.
