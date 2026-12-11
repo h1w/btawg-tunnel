@@ -2755,3 +2755,17 @@ The transmitter snapshot SHA-256 was
 The combined matrix still needs the true sender window and loaded
 probe witness, the real path's SHA receipt, and independent seeded
 netem accounting. This standalone calibration is none of those.
+
+The first routed preflight failed before any tunnel ran. Its hub-side
+WAN transit reused the NAT/origin subnet, leaving the wire next-hop
+neighbor unresolved even without netem. Moving only the transit
+subnet restored client-initiated echo. Pinning the hub route's
+preferred source to its WAN endpoint restored hub-initiated echo
+without changing the original NAT or origin identity. Scratch
+preflight `t226` independently confirmed both directions 4/4,
+steady underlay RTT 200.15–200.20 ms after neighbor warm-up, and
+1,976 additional FIFO drops between in-window samples, separate
+from 262 forward netem losses. Both netem stages drained. This is
+private topology evidence without a tunnel app or its loaded probes,
+not a combined-matrix result. Scratch runner SHA-256
+`103fe7073da56aa92ef87de93c9b8ba1ac4c8786b7347ca91e94c483c63c41a8`.
