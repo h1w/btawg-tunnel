@@ -296,20 +296,18 @@ func (r *packetRouter) dispatchLoop() {
 				runtime.Gosched()
 				accepted, full = eng.tryEnqueue(p)
 			}
-			if full && !budgetSpent {
-				if repair := eng.recovery.Load(); repair != nil && repair.WideActive(dst, now) {
-					// Bound waiting across the whole TUN read, not per engine or peer.
-					if burstDeadline == nil {
-						if burstTimer == nil {
-							burstTimer = time.NewTimer(time.Millisecond)
-						} else {
-							burstTimer.Reset(time.Millisecond)
-						}
-						burstDeadline = burstTimer.C
+			if full && !budgetSpent && r.shouldAdmitBurst(eng, dst, now) {
+				// Bound waiting across the whole TUN read, not per engine or peer.
+				if burstDeadline == nil {
+					if burstTimer == nil {
+						burstTimer = time.NewTimer(time.Millisecond)
+					} else {
+						burstTimer.Reset(time.Millisecond)
 					}
-					accepted, full = eng.admitBurst(p, burstDeadline)
-					budgetSpent = full
+					burstDeadline = burstTimer.C
 				}
+				accepted, full = eng.admitBurst(p, burstDeadline)
+				budgetSpent = full
 			}
 			if full {
 				eng.countQueueDrop()
@@ -320,6 +318,19 @@ func (r *packetRouter) dispatchLoop() {
 			}
 		}
 	}
+}
+
+// shouldAdmitBurst opts Ext/TCP into the dispatcher's existing shared 1 ms
+// per-read budget. Other engines retain their recovery-gated admission rule.
+func (r *packetRouter) shouldAdmitBurst(eng *engineTun, dst netip.Addr, now time.Time) bool {
+	r.routesMu.RLock()
+	extTCP := r.engines[config.ModeExtTCP]
+	r.routesMu.RUnlock()
+	if eng == extTCP {
+		return true
+	}
+	repair := eng.recovery.Load()
+	return repair != nil && repair.WideActive(dst, now)
 }
 
 // destinationEngine selects the recipient by reverse flow, then primary route.
