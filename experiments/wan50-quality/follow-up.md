@@ -684,3 +684,29 @@ covered the stock and native egress, stale owners, accounting and FIFO
 order. The sealed source is not a runnable fixture or a benchmark result.
 
 Source assembly SHA-256 `6c6f4bb99986f7256ea7599131c0f3b7581a5549f9304f9eaaf79d81d4953b96`.
+
+## The multiblock µTP repair prototype cannot start with a full block
+
+The sealed `3b93a48` test ran once on real UDP sockets in an isolated
+loopback namespace, with no WAN, TUN or SOCKS traffic. The normal case
+used the stock handshake and 1,382 B initial congestion window. Only one
+of 16 native records fit. The incomplete block could not produce a
+manifest, and the held receiver record could not earn clean ACK credit.
+The unrelated unnegotiated flow on the same receiver completed its
+exact receipt. The test passed by reproducing the stall in the repair
+prototype, not by delivering protected cold traffic.
+
+The separate capacity control explicitly initialized a fresh connection
+with 1,290,240 B of congestion credit. It verified that many useful
+bytes across 64 overlapping blocks, charged both directional budgets
+with zero denials, and handled a lost manifest and lost floor echo.
+After parity expiry, the real stock SACK retry delivered another
+20,160 exact bytes without training fresh RTT or cutting the window a
+second time. This control does not measure a WAN rate or show natural
+growth. To remove the startup dependency, a candidate needs to verify
+and release a native prefix as it arrives, before the final repair
+block is complete, while keeping missing or repaired ACK provenance
+distinct from clean credit. No production behavior changed.
+
+Fixture binary SHA-256 `3d737b974efc8236a0a45d8804c679647e778acc687a323b60bc42fc0edc541c`.
+Raw `witness-race.log` SHA-256 `040d4655ad31ae9658166d6963cecc13d71ebd6c089c47e53c4022a587a8c775`.
