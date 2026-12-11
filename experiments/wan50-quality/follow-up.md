@@ -3782,3 +3782,31 @@ candidate that changes sender flight or packet release times.
 
 Verified reproduction JSON SHA-256
 `faba631b5c5edfce3bf66374f7153b54e930e096e42dad452befb143528384ca`.
+
+### Exact cause of missing inner TCP headers in the uplink observer
+
+The postcapture-selection observer in `9f9afde` let us identify
+a parser bug in `t254`. The library reported clean capture with
+6,701/7,641/7,641 packets on client TUN, hub TUN and origin
+boundaries, yet saved only the reverse SYN-ACK as a TCP
+candidate on each. It had 40 complete ICMP paths. Actual
+pressure was valid (43.864 Mbps, 12,963 in-window FIFO drops
+and no missed pressure slots).
+
+Both observer TCP decoders read two consecutive 16-bit fields
+starting at IPv4 byte 2. That interpreted the identification
+at byte 4 as the fragment flags, which are actually at byte 6.
+Independent replay against the exact sealed decoders accepted
+ID 0 with no fragment bits, rejected ID `0x1234` on an
+unfragmented TCP packet, and accepted ID 0 with MF set.
+The common ICMP and outer-TCP capture parser already reads the
+two fields at the correct offsets and is not implicated by
+this bug. The failed trace cannot locate inner TCP queue or
+repair residence, and its body/p95 values are not candidate
+scores. The fix is observer-only and preserves the existing
+three-boundary join gate.
+
+Raw summary SHA-256
+`c6eea7802df2c7298d146ce74c09aa0f6dba50120b0b90d7dae57bb5351dc539`.
+Raw trace JSON SHA-256
+`55b086f941cf6d485915671249320f1eccd9c80cd9afca514770e58363415aa0`.
