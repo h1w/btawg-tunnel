@@ -15,9 +15,14 @@ MODES = ("awg-ext-tcp", "awg-ext-utp", "awg-req-tcp", "awg-req-utp",
 DIRECTIONS = ("down", "up")
 
 MIN_SEEDS = 3
+SEND_WINDOW_S = 8
+LOADED_ATTEMPTS = 40
+COMBINED_PROFILE = [100, 1]  # One-way delay in ms and percent loss, independently each way.
+HALF_RECEIPT_SECOND_TICK = Decimal("0.0000005")
+HALF_RECEIPT_MBPS_TICK = Decimal("0.0005")
 COLUMNS = ("mode", "c2h_seed", "h2c_seed", "direction", "status", "mbps", "ping_p95_ms",
            "ping_sent", "ping_received", "ping_missed_pct", "verdict", "reason")
-REQUIRED = set(COLUMNS[:-2]) | {"profile", "revision", "phase", "bytes", "sha256", "seconds", "ingress"}
+REQUIRED = set(COLUMNS[:-2]) | {"profile", "revision", "phase", "bytes", "sha256", "seconds", "ingress", "send_window_s"}
 
 
 def read_tsv(stream):
@@ -33,15 +38,30 @@ def read_summary(path):
     combined = [row for row in rows if row["profile"] == "both"]
     if not combined or "fixture_sha256" in combined[0]:
         return rows
-    # Raw runner summaries bind their binary via the adjacent matrix manifest.
+    # Legacy raw runner summaries bind the binary and profile via this sidecar.
     config = json.loads(path.with_name("matrix-config.json").read_text())
-    matches = re.findall(r"^([a-f0-9]{64})  socks-tun-fixture$", config.get("bundle_sums", ""), re.M)
+    if not isinstance(config, dict):
+        raise ValueError(f"{path.name}: invalid matrix-config.json")
+    sums = config.get("bundle_sums")
+    matches = re.findall(r"^([a-f0-9]{64})  socks-tun-fixture$", sums, re.M) if isinstance(sums, str) else []
     if len(matches) != 1:
         raise ValueError(f"{path.name}: missing or ambiguous fixture digest in matrix-config.json")
+    window = config.get("send_window_s")
+    if type(window) is not int or window != SEND_WINDOW_S:
+        raise ValueError(f"{path.name}: matrix-config.json must attest an 8-second send window")
+    profiles = config.get("profiles")
+    both = profiles.get("both") if isinstance(profiles, dict) else None
+    if not isinstance(both, list) or both != COMBINED_PROFILE or any(type(value) is not int for value in both):
+        raise ValueError(f"{path.name}: matrix-config.json must attest the combined profile [100, 1]")
     for row in combined:
         if row["revision"] != config.get("revision"):
             raise ValueError(f"{path.name}: summary revision disagrees with matrix-config.json")
         row["fixture_sha256"] = matches[0]
+        # The trusted raw runner emits a single fixture transfer and omitted
+        # the streams column. An explicit blank is not that legacy schema.
+        if ("streams" not in row and re.fullmatch(r"[1-9][0-9]*", row.get("attempt") or "")
+                and (row.get("artifact") or "").strip()):
+            row["streams"] = "1"
     return rows
 
 
@@ -59,8 +79,12 @@ def row_reasons(row):
     expected = "direct" if row["mode"] == "awg-native" else "socks"
     if row["ingress"] != expected:
         reasons.append(f"expected {'SOCKS' if expected == 'socks' else 'native direct'} ingress")
-    if row.get("streams") not in (None, "", "1"):
+    if row.get("streams") != "1":
         reasons.append("expected one stream")
+    if "lab_arm" in row and not (row["lab_arm"] or "").strip():
+        reasons.append("blank lab arm is not a stock declaration")
+    if row.get("send_window_s") != str(SEND_WINDOW_S):
+        reasons.append("expected an 8-second send window on the row")
     if not re.fullmatch(r"[a-f0-9]{64}", row["sha256"] or ""):
         reasons.append("missing or invalid SHA receipt")
     try:
@@ -68,11 +92,18 @@ def row_reasons(row):
         elapsed = number(row["seconds"])
         if count <= 0 or elapsed <= 0:
             raise ValueError("invalid verified payload")
-        goodput = count * 8 / (elapsed * 1_000_000)
-        if abs(goodput - number(row["mbps"])) > Decimal("0.001"):
-            reasons.append("reported rate does not match verified bytes and elapsed seconds")
-        elif goodput < 50:
-            reasons.append("verified goodput below 50 Mbps")
+        if elapsed < SEND_WINDOW_S:
+            reasons.append("receipt elapsed seconds shorter than the 8-second send window")
+        else:
+            # Fixture prints seconds to 6 decimals and decimal Mbps to 3.
+            megabits = Decimal(count * 8) / 1_000_000
+            reported = number(row["mbps"])
+            low = megabits / (elapsed + HALF_RECEIPT_SECOND_TICK)
+            high = megabits / (elapsed - HALF_RECEIPT_SECOND_TICK)
+            if reported + HALF_RECEIPT_MBPS_TICK < low or reported - HALF_RECEIPT_MBPS_TICK > high:
+                reasons.append("reported rate does not match verified bytes and elapsed seconds")
+            elif megabits / elapsed < 50:
+                reasons.append("verified goodput below 50 Mbps")
     except (TypeError, ValueError, DecimalException, OverflowError):
         reasons.append("missing or invalid receipt bytes, elapsed seconds, or throughput")
     try:
@@ -81,6 +112,8 @@ def row_reasons(row):
         misses = number(row["ping_missed_pct"])
         if not (sent >= received > 0 and p95 > 0 and 0 <= misses <= 100):
             raise ValueError("invalid loaded ping statistics")
+        if sent != LOADED_ATTEMPTS:
+            reasons.append("expected 40 loaded ping attempts")
         if abs(misses - Decimal(100 * (sent - received)) / sent) > Decimal("0.001"):
             reasons.append("missed-ping percentage does not match counts")
         if p95 > 220:

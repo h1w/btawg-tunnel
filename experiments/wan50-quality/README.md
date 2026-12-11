@@ -57,16 +57,36 @@ python3 matrix_qualify.py exact-matrix.tsv native-reference-additions.tsv
 
 The gate consumes combined-profile rows only. For each of the nine modes
 it needs at least three distinct matched seed pairs and no failed pairs.
-Every pair requires a SHA-verified, single-stream transfer of at least
-50 Mbps with loaded ping p95 at most 220 ms in each direction. Missed ping
-counts and percentages remain visible. Missing directions, duplicate
-attempts, mixed fixture digests or revisions, partial receipts and direct
-substitutions cannot qualify. The gate checks receipt metadata emitted by
-the verified runner, not the payload itself. For a raw runner TSV without
-a `fixture_sha256` column, keep its adjacent `matrix-config.json` so the
-gate can read and validate the fixture identity. Do not mix the attribution
-cohorts into a qualification input. Exit 0 means pass, 1 means fail, and
-2 means the input could not be read or interpreted.
+Every row must declare an 8-second send window, record at least 8 seconds
+of elapsed receipt time and show exactly 40 loaded ping attempts. Every
+pair requires a SHA-verified, single-stream transfer of at least 50 Mbps
+with loaded ping p95 at most 220 ms in each direction. Goodput is decimal
+megabits from verified bytes divided by actual receipt elapsed seconds,
+including drain. The consistency check allows the fixture's six-decimal
+seconds and three-decimal Mbps rounding, but a rounded 50.000 alone does
+not pass the throughput threshold. Missed ping counts and percentages
+remain visible. Missing directions, duplicate attempts, mixed fixture
+digests, revisions or arms, partial receipts and direct substitutions
+cannot qualify.
+
+For a raw TSV without a `fixture_sha256` column, keep its adjacent
+`matrix-config.json`. The gate checks the fixture digest, source revision,
+the manifest's 8-second window and its exact combined profile, `[100, 1]`
+for 100 ms / 1% in each direction. The row still needs its own 8-second
+window. The trusted legacy single-flow runner omitted the `streams`
+column. The gate accepts that omission only on raw rows with an attempt
+number and an artifact path after sidecar validation. An explicit blank
+stream count is not the legacy schema. An explicit blank arm is not stock.
+
+Sanitized TSVs must explicitly attest one stream and supply the fixture
+digest. Their combined profile label depends on the trusted extraction.
+The raw sidecar likewise describes the runner configuration, not actual
+traffic independently seen by this script. Neither format lets the gate
+recompute a payload SHA, validate capture timing or qdiscs, or prove that
+the raw artifact actually came from the declared build. Keep the runner
+and raw evidence for that audit. Do not mix attribution cohorts into a
+qualification input. Exit 0 means pass, 1 means fail, and 2 means the input
+could not be read or interpreted.
 
 ## Reproduce the lab run
 
