@@ -2292,3 +2292,33 @@ comparison. No shaper or deployed mode changed in this revision.
 Fixture SHA-256 `0694df092d78be55507243b0c84f0943cc7b23fbcb0aa5da558e446889ab0370`.
 Raw private pair SHA-256
 `37b8de1ef1c311bf04c2481a310deeee3e3f7c8124e410ea858f758025ca1b5d`.
+
+#### Direct Ext/TCP under 200 ms RTT and 1% in each direction
+
+`f426b28a2371d9d29af9098b2f1a0bfcd9790c9d` / `t1zd` ran down and
+up serially, each with A then B in fresh private paths, using a
+sealed build. Both independent netem legs read back 100 ms / 1%,
+seeds 47031/147031, before connection establishment and on cleanup.
+All eight qdiscs had drained with matching packet/event counters.
+The egress leg retained noqueue and no impairment. This test had
+no deliberate competing flow or documented queue-overflow phase.
+
+| Direction | A, TUN + inner TCP | B, direct active / cold Mbps | B, same-stream app p95 |
+|---|---|---:|---:|
+| Down | Timed out, no SHA receipt, 7/40 echo replies | 48.923 / 45.184 | 2,746.719 ms |
+| Up | 7.881 / 4.288 Mbps active/cold, 13,851.194 ms app p95 | 54.739 / 45.598 | 2,795.680 ms |
+
+Both B runs verified SHA, EOF and all 40 echoes with unchanged
+absolute queue guards. B measured receive FIFO peaks of 940 of 2,048
+Ext slots at the client on down and 635 at the hub on up. The full
+down pair exits 1 because A did not verify; the up pair exits 0 on
+integrity checks, not performance. The download timeout prevents an
+A/B rate ratio for that direction. This is lab-selected egress with
+shared-stream application p95, not a deployed SOCKS config or a
+classic loaded ICMP result. Neither B direction reaches 50 Mbps cold
+and both miss even 400 ms. Do not select or ship it as is.
+
+Fixture SHA-256 `24b3b379640269e3b748ecc8858a5d67a988e3149b937110208336816b23699e`.
+Raw down and up logs respectively
+`3bc6430aabaa0e3bb1e9b0d223352fe46afca9b79d6fda83529d43e0e714f7c3`
+and `9450b539355eaa3d22cab746fdaab8ab8400c41d5d1248f7b59440b9d8ee174d`.
