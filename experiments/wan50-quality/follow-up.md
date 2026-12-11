@@ -3911,3 +3911,36 @@ Independent replay SHA-256
 `52a6bce06d032b7e71d35e449d4e9fbad1db888839edaca01972c1085afae906`.
 Exact matched rows SHA-256
 `fc13b244942640e8f764dfa0569af430f8cea56acdf8722f1dcabcd31059a1bf`.
+
+### µTP fresh-RTT pacing fails the receiver-ordered rate gate
+
+The test-only paced A/B on the stock generation ledger
+used the same finite 150 Mbps service, 200 ms RTT and
+eight-second window. It started with the stock 120 Mbps
+pacer. Two fresh first-transmission RTT samples in one
+epoch more than 4 ms above minimum caused it to reduce
+pace to 95% of observed ACK delivery, bounded by 5 Mbps.
+Native SACK and timeout recovery were unchanged. The
+worker's raw race log reports:
+
+| Model scenario | Stock | Fresh-RTT pacer |
+|---|---:|---:|
+| No fault | 63.407 Mbps | 63.407 Mbps |
+| 1% in each direction and 44 Mbps burst peer, 47031/147031 | 0.599 Mbps | 0.571 Mbps |
+| 1% in each direction and 44 Mbps burst peer, 47077/147077 | 0.745 Mbps | 0.960 Mbps |
+| 1% in each direction, no peer, 47031/147031 | 0.966 Mbps | 0.966 Mbps |
+| 1% in each direction, no peer, 47077/147077 | 0.818 Mbps | 0.818 Mbps |
+
+Both pressure arms retreated to 5 Mbps at about 1.409 s,
+when ACK delivery measured only 2 Mbps. In one seed a
+first quick repair passed the FIFO, but the arm changed
+packet ordinals, including the fate of the original.
+That is not a causal repair A/B. The unchanged loss-only
+cases also make a pacing-only intervention insufficient.
+Do not promote this arm or change the matrix based on it.
+The next offline control will separate a failing flight
+controller from an ordered-delivery limit at useful BDP
+without treating fixed flight as a deployable policy.
+
+Worker race log SHA-256, independent replay pending
+`b821d1c7c33cd09601111634ce3e3dd4f6b6ff1f9fa81c08bf865dc98ff2c3a4`.
