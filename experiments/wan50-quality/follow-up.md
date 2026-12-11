@@ -1807,3 +1807,59 @@ qualification matrix and do not change production defaults from it.
 Fixture SHA-256 `70d0366b2ab4e812cb2f70fcfb21ba97f9250e443d46892e7d6bfa0ef274b782`.
 Raw `loaded-shaped-a4c95b2.log` SHA-256
 `0588bc76ccf1dfaa45b0ea9db7de583c3c4e88d340b8f6cfaf4b391e0b280222`.
+
+### Loss toggle and causal echo intervals in TLS Req/TCP
+
+The `2d2f07e` race-enabled build ran both payload paths at 200 ms RTT
+with loss off and again at 1% in `t1x8`. Binary, seeds, app workload,
+origin clock, TUN/direct identities, queue limits and prior ownership
+logic were unchanged. The shaped qdisc recorded exact packet/delay
+and drop accounting after drain, with zero drops in both delay-only
+arms. All four SHA/EOF receipts and 40/40 in-window sends/replies were
+verified. These are one-seed downlink results and same-stream app p95.
+
+| Loss | Path | In-window Mbps | Cold Mbps | Shared-stream app p95 | Late replies |
+|---|---|---:|---:|---:|---:|
+| 0% | TUN / inner TCP | 64.799 | 51.327 | 1,145.890 ms | 4/40 |
+| 0% | Direct byte relay | 70.664 | 55.403 | 787.683 ms | 2/40 |
+| 1% | TUN / inner TCP | 2.228 | 1.814 | 24,002.852 ms | 33/40 |
+| 1% | Direct byte relay | 41.124 | 31.423 | 1,605.822 ms | 4/40 |
+
+The 0% TUN arm exceeded the absolute origin notsent bound by 2,296 B
+(4,196,600 B vs 4,194,304 B), so its app receipt and timing remain
+observable but the arm exited nonzero. This is a lab bound, not a
+claim the kernel dropped data. The B-only effect is already enough to
+show that loss is not necessary for a substantial application tail.
+The 1% run exited zero on validity, not on the target of 50 Mbps and
+low p95. Neither model changes production or qualifies a mode.
+
+The separate `febadc3` B-only `t1xc` loss trace used the unmodified
+workload and stored eight bounded monotonic timestamps per probe. It
+joined all 40 causal rows and reproduced a verified p95 of 1,705.171
+ms. Artifact exit was nonzero due to a 2,712 B origin notsent-bound
+excess, but app receipt, timing, B owner drain and both qdiscs passed.
+It verified 39,419,904 body bytes, 34,717,696 read in the 8-second gate.
+
+| Probe | App RTT | Origin read → echo write start | Echo write return → app read, lower bound |
+|---|---:|---:|---:|
+| 0, slowest | 2,004.822 ms | 1,076.756 ms | 826.779 ms |
+| 1, second | 1,804.056 ms | 0.094 ms | 826.792 ms |
+| 31, p95 | 1,705.171 ms | 380.604 ms | 1,118.743 ms |
+
+Probe 1 also took 976.743–977.164 ms from the client probe write to
+origin read, so its tail cannot come from the origin FIFO. All 40
+post-echo-write lower bounds exceeded 200 ms on a leg with 100 ms
+configured one-way delay. This proves an additional delivery or
+residence cost downstream, not one particular retransmission or
+socket queue. The client outer connect call took 401.364 ms, Req
+attach took 202.546 ms, the client TLS handshake call took 1,475.193
+ms, and SOCKS readiness arrived at 2,386.005 ms. These are bracketing
+observations, not a packet-level attribution of TLS time.
+
+Loss-toggle fixture SHA-256 `085affe417c958c75518967811c23f4882b87cd4a299d4cff0feef8c7b5e3786`.
+Raw 0% / 1% logs respectively
+`d5aa931aa1d313a13a454871c313af60d95f9f1b86711f13e2a4df6faece3263` and
+`67a7b363449377c767bbbaca8788e3647fb8a6be88d8a496fe94187d2331f6f1`.
+Phase fixture and raw log SHA-256 respectively
+`69d2205f9d45841a4ac76af5caf9e7710f8a0127b6243655fc3ddd8ad17ecf05` and
+`81fbe04967507c774299a453f5fe34d65367129ff6b7f2082d4d7c56fe9616c3`.
