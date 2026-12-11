@@ -2502,6 +2502,31 @@ does not identify the bottleneck, and the sample join does not justify
 hard limits in production. Keep the workload, inner and outer sockets,
 and the distinction between loaded ping and socket sRTT explicit.
 
+#### Subsecond ACK progress did not reproduce a recurring full stop
+
+The five-second throughput bins could conceal shorter stalls.
+A separate read-only reduction of `t202` used the stable
+socket cookies and `ss` byte-ACK counters, restricted to the
+complete active/resumed progress windows (about 288 seconds).
+It excluded startup, planned idle, transition and post-EOF
+reset. Within that sample coverage:
+
+| Upload socket | ACK observations | Longest observed equal-counter span | Largest sample gap |
+|---|---:|---:|---:|
+| Client outer TCP | 874 | 0.330 s | 0.404 s |
+| Client inner TCP | 873 | 0.327 s | 0.402 s |
+
+Neither sampled counter stayed flat for an observed second.
+Allowing for hidden motion between samples, the largest fully
+bracketed constant-counter interval was at most 0.991 s on
+the outer socket and 1.027 s on the inner socket. No change
+of these socket identities was observed before the planned
+reset. This single five-minute Ext/TCP upload does not
+reproduce the recurring connection failure. It does not
+rule out shorter stalls, user-visible latency, longer-session
+failure or behavior under deliberate queue overflow. The
+run did not exercise the latter.
+
 ### Offline µTP rate-growth recovery improves only the middle of one trace
 
 Sealed `f96e0b786b85361401409bbd60876927bfa0bcad` and independently
