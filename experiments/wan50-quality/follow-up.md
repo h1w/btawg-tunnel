@@ -2148,3 +2148,30 @@ mechanism test, while retaining the existing 8-second load and probes.
 Phase fixture and raw log SHA-256 respectively
 `855ff71042cd25aef6cb8f2e9044fdfcd9c7db151a9b849eb8479becf3f44653` and
 `4dcdf985838e76c0a7482764e9d42d47026d2258ddfdc868eec9203994c7ec36`.
+
+#### Independent owners cannot use TLS shutdown as an application receipt
+
+Pinned lab-only `aa42ae15f350a74994eae4d5cdcfbc40e50c10c8`,
+independently replayed in `t1yf` (10 race-enabled in-memory runs and
+5 race-enabled private-loopback runs). In the loopback counterexample,
+the hub had identical orderly TLS observations both when the app read
+and verified all 3,072 final bytes plus EOF and when it abandoned those
+bytes unread. The app read was deliberately after its TCP write-half
+close and both owners had exited. The observation establishes an
+application receipt boundary, not a byte loss in that TCP run.
+
+The in-memory tests verified a 256 KiB response after the client's TLS
+write-half close with replacement Req controls still being written.
+Cancellation before the first alert and after only the first alert
+left the other owner with `net.ErrClosed`, not orderly EOF. These are
+two schedules, not a general claim that abort is distinguishable after
+an orderly alert has already been sent. Req credit activity is not a
+TLS acknowledgment and says nothing about app consumption.
+
+Keep application verification in the external test observer. A generic
+SOCKS relay can report only local transport outcomes. The next local-
+owner comparator must finish or fail closed without waiting for any
+shared app result. This check is unshaped and makes no performance or
+production claim. Independent raw logs, pure then loopback, SHA-256
+`052d6f859f1a11a181486a7df7a22efc2c4398b757759deab4e29643b36a6c9b`
+and `e6d9cf339c9a91fe1be8cc8282bac2eeebe02964e5a710829e34b5e1b55d4a45`.
