@@ -1277,7 +1277,7 @@ The strict-prefix piece audit located real ordered release without
 establishing the full recovery criterion. On the download, the
 403.410 ms hole closed via two subranges rather than one full-range
 resend. A following verified piece reached the receiver before
-closure, then returned from native TUN about 21 ms after closure.
+closure, then returned from native TUN 1.908–2.119 ms after closure.
 On the upload, a following verified piece waited at least 202.447 ms
 from its own arrival until prefix closure, then returned from
 native TUN in 4.178–4.384 ms. The first covering ACK brackets did
