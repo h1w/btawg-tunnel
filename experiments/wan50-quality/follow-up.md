@@ -1677,3 +1677,64 @@ Raw TCP/MPTCP summary SHA-256 respectively
 `d0c122b1e823db0015659c26dd653057b0b3142b862f70d0b196d9825a82af22`.
 DNS, routing and service configuration outside the test namespaces
 were untouched. No production transport code was promoted.
+
+### Calibrated transport replay reverses the MPTCP recommendation
+
+The direct-veth preflight accepted `gso_max_segs=1`, `gso_max_size=1500`
+and `gso_ipv4_max_size=1500`. The `3020720` pair then required those
+limits before and after each trial in addition to the prior offload
+readbacks. With them installed, the post-drain deltas of `delayed`
+and `packets` matched exactly, as did `dropped` and `drops`, for both
+legs in both arms. With the fixture's original automatic buffers,
+TCP measured **34.111 Mbps** and MPTCP **36.514 Mbps**. In the loaded
+snapshot the higher-volume MPTCP subflow reported 3,490 ms of 6,040 ms
+busy sender time as send-buffer-limited. This was a useful reason to
+control the setting, not proof it caused the full rate difference.
+
+The `bd50cdd` and `e636748` pairs applied the production `TCPControl`
+socket buffer requests (4 MiB each, 8 MiB read back) and BBR to both
+arms. The segmentation witness and both qdisc drains stayed strict.
+Each MPTCP trial had exactly two independently attested payload
+subflows on the same link. The table shows goodput from verified
+content/byte count through receiver completion, not sender pacing rate.
+
+| Client / reverse seed | TCP Mbps | MPTCP Mbps | MPTCP result |
+|---|---:|---:|---|
+| 47031 / 147031 | 54.268 | 37.436 | Slower |
+| 47032 / 147032 | 56.778 | 62.783 | Faster |
+| 47033 / 147033 | 54.363 | 42.760 | Slower |
+
+Across these six tests, observed loss ranged from 0.736% to 1.158% on
+the return leg and 0.978% to 1.139% on the data leg. Send gates were
+at least eight seconds and actual elapsed receipts included drain.
+These are transport-only, down-only results without load p95. MPTCP
+should not be advanced as a general fix on this evidence. TCP's three
+results show that the standalone transport with the current carrier
+buffer policy can clear 50 Mbps in this tested direction. This does
+not isolate one cause of the gap in the full SOCKS path. The earlier
+87.506 Mbps observation remains valid for its distinct configuration
+but is not a prediction for these calibrated conditions.
+
+Automatic-buffer seal `93b45eb0d853f7ccb259fd2d49951281c2083a6bde8c8185582a77e2410746fd`.
+The three fixed-buffer seals in seed order are
+`c6ce1afb7d7a7e95aff66af19e8481052dca7d2acac69e8017b5d246e50c9168`,
+`1f853df0dbacbe505c70574bb74a23406bd5aa5da98b4bae0015f862aaf91d7a`, and
+`9e04f05a26df489a1f134d25cfecdf62f71cb7891fc3dc8f7f374be535901b18`.
+
+The earlier **full matrix** used different placement, with both
+netem qdiscs on the forwarding side of the private bridge. Independent
+readback of all 18 combined-profile direction logs found 14 paired
+post-transfer samples. In all 14, `delayed == packets + qlen` and
+`dropped == drops` on both qdiscs. Thirteen were drained in the final
+sample; TLS Ext/TCP down had one final queued packet after an earlier
+zero-backlog readback. The four invalid uTP uploads had no paired
+post-transfer sample. All six latest native-reference direction logs
+had matching accounting with both qdiscs drained. The discrepancy in
+the direct-veth pilot above was not found in these matrix/reference
+samples. This archive audit changes no pass or fail judgment.
+
+SHA-256 of raw `qdisc.jsonl` files concatenated by path sort, separately
+for the full combined matrix, native stock uploads and native stock
+downloads is `180408bc16ae619515282887da491f7b88ec359a83b3916acac5f257ba3f0b5e`,
+`6f25528172043d57caaf2915364bc2fc5672a8d46ba1623edff55651fb9ab358`, and
+`21609cde463c65dec972e5d35cd21abfe21fb38643fd93d47bb81e6dabf45970`.
