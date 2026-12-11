@@ -524,3 +524,35 @@ Raw `summary.tsv` SHA-256
 `d960ead3d73cc6b99b3ee6543a22068a6dc0c052b74f49c2369956501d751b59`.
 Raw `tail-readback.json` SHA-256
 `8de5aaffd98300409c1e90263b8a639ffbd9cdc9139360f69aa35bb830c81149`.
+
+## Req/TCP relay pacing preserves 50 Mbps but relocates backlog
+
+The sealed `90dd6b6` pair compared the existing private authenticated
+hub relay uncapped against a kernel `SO_MAX_PACING_RATE` of 8,750,000
+bytes/s on its inner hub-to-client BBR socket. Both arms used the same
+binary and 8 MiB effective relay send buffer. Scope was real single-flow
+AWG Req/TCP SOCKS download with an eight-second send window, seed
+47031/147031, 200 ms RTT without injected loss and original CUBIC at the
+private origin. The rate was read back from the actual socket and its
+sampled ACK progress was consistent with the cap (69.125 Mbps).
+
+| Arm | SHA-verified Mbps | Loaded ping p95 / max (ms) | Relay sender unsent p95 | Outer hub sender unsent p95 |
+|---|---:|---:|---:|---:|
+| Uncapped | 105.188 | 425 / 429 | 2,247,240 B | 2,803,860 B |
+| 70 Mbps pacing ceiling | 57.361 | 240 / 300 | 6,155,080 B | 0 B |
+
+Both receipts verified with 40/40 replies, drained netem and zero netem,
+qdisc or hub engine drops. Median inner relay RTT fell from 343.469 to
+205.074 ms. Its unsent backlog grew, however. From 2–7 s the estimated
+queue service time also rose at the hub origin-facing receive socket
+and at origin send as arrival or delivery rates changed. These are
+per-leg estimates from 9/7 samples, not additive ping delays. The cap
+alone fails the 220 ms loaded gate even without loss. It does support
+isolating a bound on *unsent* bytes at the inner sender without shrinking
+its congestion window or testing an unrelated outer socket. No default
+changed and this pair is not qualification evidence.
+
+Raw `summary.tsv` SHA-256
+`49a69caa411c86f1f8e89c7d3eaea5123fe24cf8b1d9d1ac941e3996c81baa23`.
+Raw `req-relay-pacing-pair.json` SHA-256
+`f3703c879d087d222cede83ce6324b4f2bb7fd3bfdcbde088fae3d87683b47fb`.
