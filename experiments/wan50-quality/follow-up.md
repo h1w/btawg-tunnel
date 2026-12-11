@@ -4038,6 +4038,22 @@ Manifest SHA-256
 Raw summary SHA-256
 `b48a928120f8f47f967f8b7c4375aa984eb0ede21e53b22687da3e438aa8e921`.
 
+The `7e9ea52` postflight reducer now accepts an omitted
+group timeline only when decoder outcome and pending counts
+are all integer zero. It rejects missing sidecars and explicit
+null or malformed timelines. The separate postflight output
+preserved the raw rejected summary and kept each receipt
+digest, byte count, elapsed time, loaded p95 and pressure
+counters unchanged. Independently checking its rows with the
+main pressure qualifier now rejects both arms on speed,
+and both uploads on censored p95. The pressure and receipt
+witnesses themselves passed. This confirms the observed
+within-pair rates, not qualification or reproducibility on
+another seed.
+
+Postflight summary SHA-256
+`9efbe1571bf99dc39795b9fd319fa0e43453fa6918afa13fa9c732f4734bdd8e`.
+
 #### The late native download samples clear 50 Mbps, not the cold score
 
 The provisional `t25f` receiver socket counters give a
