@@ -1369,3 +1369,22 @@ qualification. The measured following piece arrived much later in
 the real run, so the synthetic 400 ms gain is not a real gain claim.
 
 Reproduced model report SHA-256 `5d64f7e73c11d78359f2cabf3ec81c883bac02d90801568c041bc82b9284d187`.
+
+The `1a3d5cd` extension runs eight-second synthetic cohorts with
+independently seeded 1% erasures per direction, the same finite
+service in both arms, fixed 864-record admission credit and a
+250 ms modeled retry timer. It is not Linux TCP or a general upper
+bound. The same seeds do not imply the same lost original packets
+when the repair arm changes the physical send order.
+
+One row increased modeled ordered rate from 8.018 to 24.746 Mbps
+in the first direction and from 5.727 to 20.100 Mbps in the other.
+Largest progress gaps remained about 251 and 451 ms. A repaired
+later block could not advance the prefix over two missing records
+in an earlier block. With the shared FIFO saturated by peer load,
+all 301 attempted repair groups were refused and both arms
+delivered 6.714 modeled Mbps. Delayed members and decoder expiry
+were separately exercised. Do not advance this row policy to a
+WAN implementation on these results.
+
+Reproduced cohort report SHA-256 `ea46ca4786ab90a0203a73e1689e812f18bd980934228b27f5351e6532378bc6`.
