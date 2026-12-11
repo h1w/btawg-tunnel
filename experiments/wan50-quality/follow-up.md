@@ -3727,3 +3727,33 @@ join, without relaxing the acceptance checks.
 
 Raw summary SHA-256
 `5e2c47dfd8b0992b7b1ce1a3ae0e1b605a3d84cab86fd5d39c12f27ab27ec004`.
+
+### Native AWG pressure calibration recovers an exact stock control
+
+`t252` ran two stock directions per emitter in one serial slot.
+The same sealed `5648d5e` harness and exact `de769cf` fixture
+used seed pair 47031/147031. The only A/B switch was how
+the **competing pressure traffic** was sent, not how the
+tunnel sent its own packets.
+
+| Pressure emitter | Direction | Measured offer (Mbps) | In-window FIFO drops | Verified tunnel Mbps | Loaded population p95 |
+|---|---|---:|---:|---:|---:|
+| Legacy | Download | 43.886 | 11,925 | 33.176 | 207.500 ms (38/40) |
+| Legacy | Upload | 43.886 | 10,825 | 38.082 | Censored (37/40) |
+| Sendmmsg | Download | 43.909 | 9,571 | 32.862 | Censored (35/40) |
+| Sendmmsg | Upload | 43.886 | 9,462 | 32.481 | 207.391 ms (38/40) |
+
+All four trials accepted all 29,062 pressure frames with
+zero missed deadline frames, matched the 43–47 Mbps offer
+band and drained the queues. Both arms restore the valid
+pressure control missing in `t24k`; both miss 50 Mbps.
+Observed maximum lateness was 3.335/3.518 ms (legacy) and
+2.859/3.254 ms (sendmmsg), too little evidence to change
+the emitter default. Keep the same emitter in both arms
+of the next native recovery comparison. These one-seed
+controls are not a rollout verdict or an across-seed claim.
+
+Summary SHA-256 legacy
+`5cfffdc11267cc1430fccc12ebfeeede5c05d951dbb2ce05051fded73801f8c0`.
+Summary SHA-256 sendmmsg
+`baa150d9d9ab843e2ccfa9b1ec9da199c3e35dd2fcda025c137d72f008600524`.
