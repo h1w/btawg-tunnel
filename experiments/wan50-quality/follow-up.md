@@ -2877,3 +2877,42 @@ Bundle manifest SHA-256 `2b7f0b83f30434c2c80ae95e51539ed32438117d27a5d7525d51467
 Raw down/up probe JSON SHA-256 respectively
 `99586478c50c17bc121e09c9eeddfdd6e07546180e26f8e02e57bb3be7e1ddf5`
 and `0c3fa930119b0eef86bbbb518cb8626a3f3155d99ee52126d3e965c0f7da6140`.
+
+### Exact SOCKS5/AWG Ext/TCP pressure upload misses both targets
+
+The next two locked trials used the same `8f199d9` matrix,
+exact `de769cf` production binary, 150 Mbps / 86-frame bottleneck
+and 47031/147031. Both payload receipts verified. Ping results
+below came from the raw JSON because this bundle's legacy
+collector cleared pressure ping columns in its TSV.
+
+| Direction | Verified Mbps | Loaded probes | Scheduled-population ICMP p95 | Pressure verdict |
+|---|---:|---:|---:|---|
+| Download `t22w` | 2.533 | 40 / 40 | 493.409 ms | Invalid: no complete in-window competitor burst over 150 Mbps |
+| Upload `t22x` | 26.798 | 38 / 40 | 2,182.195 ms | Verified overlap and drain, target failure |
+
+Upload verified 32,943,885 bytes in 9.834724 s with 43.762 Mbps
+of accepted competitor offers, six probes inside burst intervals,
+9,630 in-window FIFO drops, separate directional netem losses
+430/74 and zero hub engine drops. The successful-replies-only
+p95 was 2,021.673 ms. Live client-inner Reno snapshots had
+median sRTT 853.1 ms and median notsent 6.98 MB. Client outer
+BBR snapshots had median sRTT 202.9 ms and median notsent
+0.92 MB, with 6,004 total retransmissions in the last sampled
+socket state. These aggregates do not identify which layer
+held any particular probe.
+
+Download verified the body receipt, not the pressure case.
+The competitor accepted 29,021 frames in total, but the
+scheduled high-rate slots in cycles 1–7 only reached 83.0–135.7
+Mbps. Cycle 8 reached 177.0 Mbps but its tail was outside the
+sender gate. Reconstructing schedule deadlines from frame IDs
+showed as much as 179 ms of burst-slot p95 lateness and
+40 ms between sends. One or more counters increasing by
+themselves does not establish a matched over-line burst. Fix
+the emitter timing under concurrent load before repeating
+this case, without relaxing the rate or overlap gate.
+
+Raw down/up `result.json` SHA-256 respectively
+`b7dc0287746410da42cc3cf1aea2ffa0cfc3096f62a27a879b5aef02338888b9`
+and `5e787ba5cf6d1354ca298b8a2c5ed28c7ea30299e7c899a14847fbc1cd982d1b`.
