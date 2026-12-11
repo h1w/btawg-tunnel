@@ -127,7 +127,11 @@ func (r *packetRouter) engineForMode(mode string) *engineTun {
 	defer r.routesMu.Unlock()
 	e, ok := r.engines[mode]
 	if !ok {
-		e = r.newEngine(netip.Addr{})
+		depth := 256
+		if mode == config.ModeExtTCP {
+			depth = 512
+		}
+		e = r.newEngineWithQueue(netip.Addr{}, depth)
 		r.engines[mode] = e
 	}
 	return e
@@ -142,10 +146,14 @@ func (r *packetRouter) awgEngines() [5]*engineTun {
 
 // newEngine creates a queue. For TLS, authSource pins the enrolled IP.
 func (r *packetRouter) newEngine(authSource netip.Addr) *engineTun {
+	return r.newEngineWithQueue(authSource, 256)
+}
+
+func (r *packetRouter) newEngineWithQueue(authSource netip.Addr, depth int) *engineTun {
 	e := &engineTun{
 		router:     r,
 		authSource: authSource,
-		packets:    make(chan *routerPacket, 256),
+		packets:    make(chan *routerPacket, depth),
 		events:     make(chan tun.Event, 8),
 		closed:     make(chan struct{}),
 	}
