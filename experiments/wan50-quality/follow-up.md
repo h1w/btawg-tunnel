@@ -1059,3 +1059,25 @@ Raw `summary.tsv` SHA-256 `9732ed9008ab0198bf59bdda6b4935f8fc3bd400f2a060f09b3bf
 Raw down/up readbacks SHA-256
 `0501a73baad68dc5dc1733c37f070207d34f82829d8e035cba6d7191b1b32ff9` and
 `59c207ad41c8a0234a6e1943b316155e40895f7ac4bfadca9dccfdc031303fd9`.
+
+## Ext/TCP outgoing-TUN observation stopped at scoped endpoint parsing
+
+The `748cd70` observer reused the exact original stock pressure binary
+and did not change offloads or qdiscs. Its independent cold SOCKS
+download receipt at 200 ms RTT without injected loss verified
+39,989,844 B at 36.367 Mbps. Loaded p95/max were 244/267 ms, all 40
+probes replied, netem drained and the hub engine rejected 302 packets.
+That rate cannot be attributed to the outgoing tap, which never armed.
+
+The preflight rejected the real socket endpoint `10.77.0.2%ctun:51003`
+when it tried to convert the unstripped endpoint string into a port.
+No outgoing-TUN metadata was captured. The independent stock pressure
+ledger and qdisc samples do not substitute for it. The next observer
+must validate the interface scope and exact tuple before accepting the
+port. A late capture start must be reported without delaying the cold
+body gate to obtain a complete trace. No live retry, treatment or
+qualification follows from this artifact.
+
+Observer seal SHA-256 `02c329e1da9074dacb2480f48bd7d2276ab92288a7608cc842230619fa827b8f`.
+Raw `result.json` SHA-256 `e23a299d8a2afbe6b1234b974335664732513ede8404dc9a63b758b33ab966fd`.
+Raw `htun-evidence.json` SHA-256 `af30767b36bd87a7c9f0b5cfcb0d64229a9258e285958d23f25e2e0538fa6716`.
