@@ -963,3 +963,26 @@ verified full-probe latency bound.
 Manifest SHA-256 `ec048f287110023176b09a1dda211f9f7975effb18f6ddd60eeb3685a0be216a`.
 Raw `summary.tsv` SHA-256 `2a6821cc2d256bc06ff6b490936acca9987d91e016003397ff5cbec7f892c43e`.
 Raw `ordered-release.json` SHA-256 `758663e3b78e9e66b7dea92bf93548e748a12c9b73166d35c83f0e52713ffda7`.
+
+## TLS Ext/TCP observed repairs alone do not reach the 220 ms gate
+
+Independent per-probe reprocessing of the same v2 capture joined 36
+of 40 probes. Four still failed strict causal or RTT checks. The
+original global censor was not rewritten. In a counterfactual that
+accelerates the observed eligible gaps to 20 ms, preserves measured
+non-gap work and gives every rejected probe an unrealistically
+favorable zero RTT, the p95 still bottoms out at **243.467 ms**.
+That result bounds an observed-gap-only fix. Unknown gaps, changed
+segmentation, unresolved tails or a reduction in sender/backpressure
+delay could change the result. It is not a global impossibility bound.
+
+The local hub turnaround upper p95 was 1.372 ms and both protected
+TLS write-call p95 values were below 0.188 ms. Four joined probes
+still exceeded 220 ms in that optimistic calculation. Probe 1 had no
+modeled gap and remained at 249 ms, with about 148 ms between the hub
+protected write start and complete receipt of its own outer span.
+Separate the span's sender-side departure time from direct transport
+and prefix release before treating the remaining delay as another
+loss-repair target. No new traffic was used for this calculation.
+
+Raw `postflight-v2-all-probes.json` SHA-256 `37d032d248b73628a89792ba44e4ea4830bafdf19b2660ce1157cb00fdc3d511`.
