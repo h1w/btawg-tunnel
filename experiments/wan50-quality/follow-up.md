@@ -2208,3 +2208,36 @@ one matched download pair and a hypothesis, not a row qualification.
 Fixture and raw log SHA-256 respectively
 `088e8adae8466cee13f395293b1829239e086283e4b68b4ed11ae33c9cd05dcc`
 and `bed2225dcdee493a3c723d84b0211c29781a808dcda6db1b2680d71b69a09751`.
+
+#### TCP FIN can strand already-admitted Req data behind carrier shutdown
+
+Pinned lab `0ef05079990cefb662181ab39b045aa5de200e69`, independently
+replayed with the race detector in `t1yq`. This used one private
+loopback SOCKS CONNECT, real pinned TLS and Req/TCP, and two independent
+transport owners. The first app sent a small request and half-closed.
+The other app then wrote 2 MiB and half-closed. The slow receiver did
+not read until the sender had finished writing. The observer verified
+SHA and EOF but did not grant either owner permission to retire.
+
+Sending raw TCP FIN after both local TLS copy halves ended broke
+both orders in all three independent repetitions. With the SOCKS
+client closing first, at raw EOF the receiver had 837 Req datagrams
+already admitted and not yet consumed by TLS. The app got only
+851,968 of 2,097,152 bytes. With the origin closing first, 1,312
+datagrams were still queued and the app got only 147,456 bytes. The
+relay recorded failure even when the app read an ordinary TCP EOF.
+The hold arm delivered all bytes with matching SHA and EOF in both
+orders, but owners timed out or saw an untyped peer end. Holding the
+carrier open is therefore not a completion fix. Timeout and owner
+cancellation controls also failed closed.
+
+Test a typed receive terminal at the Req/stream boundary next. Only
+clean TCP EOF at a complete-frame boundary may seal the producer and
+allow the existing bounded queue to drain. Without the peer's TLS
+close alert, exhaustion must still return an error to TLS, never
+bare EOF. Partial frames and local abort must not look orderly. This
+is a reproducible shutdown issue in an unshaped lab, not a diagnosis
+of long-running production disconnects and not a throughput result.
+
+Independent raw log SHA-256
+`bdeab41555d9baf468ff45c9603fe9857f6fc4bc2ab8e64cb8e05a35bffa719e`.
