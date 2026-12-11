@@ -1081,3 +1081,33 @@ qualification follows from this artifact.
 Observer seal SHA-256 `02c329e1da9074dacb2480f48bd7d2276ab92288a7608cc842230619fa827b8f`.
 Raw `result.json` SHA-256 `e23a299d8a2afbe6b1234b974335664732513ede8404dc9a63b758b33ab966fd`.
 Raw `htun-evidence.json` SHA-256 `af30767b36bd87a7c9f0b5cfcb0d64229a9258e285958d23f25e2e0538fa6716`.
+
+## AWG Req/TCP writer trace confirms a demanded startup credit wait
+
+The bounded `fcc98a58` observer traced both exact carrier sockets in a
+single cold cap-only SOCKS download at 200 ms RTT without injected loss.
+It verified 64,463,600 B at 57.055 Mbps with loaded p95/max 248/298 ms,
+40/40 replies, zero hub-engine drops and drained netem. Readiness was
+540.325 ms. The same-binary 70 Mbps offered-load localhost control
+delivered 69.957–69.995 Mbps with the revised observer off or on. That
+only calibrates local instrumentation overhead, not WAN equivalence.
+
+Both endpoints initially advertised a 32-credit active window and
+primed 32 credits out of the possible 12,288. The client had a demanded
+usable-grant wait of 197.045 ms before SOCKS, overlapping readiness by
+83.461 ms. While it was active, exact TCP_INFO showed 9 unacknowledged
+segments vs cwnd 11, zero unsent bytes and zero retransmits. The grant
+queue started empty. This labels a real Req wait, not the identity of
+the protected readiness echo or the sole cause of the 540 ms RTT.
+The hub logged three such waits totaling 62.566 ms in the first three
+seconds under load. This trace showed no ≥20 ms waits in the scored
+tail. It does not explain the separate earlier trace's late spikes.
+
+The next candidate measures whether a modestly larger initial credit
+budget removes that wait without increasing standing queue, changing
+the wire format or limiting steady-state service. No treatment or
+combined-loss qualification was run in this artifact.
+
+Fixture binary SHA-256 `a5355c321ecab3da886b0c9417dd4c2a90428b8300d3c350dce714afc36d1c99`.
+Raw `summary.tsv` SHA-256 `d4601b74435c06f6b3fe818b0c2432ccc1e5af02a788011d04f68f2aff2793c7`.
+Raw `req-relay-writer-trace.json` SHA-256 `2e3c2298054b85876a73d3fea7461b56404bd42dae3783f230be1d233549b16f`.
