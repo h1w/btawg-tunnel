@@ -1111,3 +1111,29 @@ combined-loss qualification was run in this artifact.
 Fixture binary SHA-256 `a5355c321ecab3da886b0c9417dd4c2a90428b8300d3c350dce714afc36d1c99`.
 Raw `summary.tsv` SHA-256 `d4601b74435c06f6b3fe818b0c2432ccc1e5af02a788011d04f68f2aff2793c7`.
 Raw `req-relay-writer-trace.json` SHA-256 `2e3c2298054b85876a73d3fea7461b56404bd42dae3783f230be1d233549b16f`.
+
+## TLS Ext/TCP hub fq does not advance under combined loss
+
+The paired `0ffdcbb` lab used the same authenticated relay-on binary,
+80 Mbps inner pacing cap and full cold SOCKS workload in both arms.
+Only the private hub WAN root changed from `noqueue` to stock paced
+`fq`, before SYN. Both arms kept independent 100 ms / 1% in each WAN
+direction, 8 s and 40 loaded probes. The real application receipts
+verified, netem drained and the hub engine and changed qdisc recorded
+zero drops.
+
+| Hub WAN qdisc | SHA-verified Mbps | Loaded ping p95 / max (ms) | Realized loss c2h / h2c |
+|---|---:|---:|---:|
+| noqueue | 30.961 | 597 / 623 | 1.1125% / 1.1484% |
+| fq | 24.913 | 619 / 764 | 1.1251% / 1.1276% |
+
+The control's generic protected-span startup departure p95 bracket
+was 5.771–6.060 ms, below the 20 ms predeclared activation guard. The
+`fq` arm's extended timing observer was independently censored at a
+stale or inconsistent kernel timestamp. The pair does not establish a
+mechanism effect. The valid receipts do not justify promoting the
+change. Do not retry by weakening the clock threshold or substituting
+socket backlog for actual departure.
+
+Manifest SHA-256 `2f371201fe96ed3ddfe9957bcad6d5164413617ca9dd5786474e626295b18fc9`.
+Raw `hwan-pair.json` SHA-256 `62e5f310ee5222e1d5ea98c618bde4c271d3f6ac700066a1ddd85e69fb59f2e5`.
