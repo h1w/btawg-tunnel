@@ -352,3 +352,52 @@ Raw Req `req-delay-floor-47031/summary.tsv` SHA-256
 Raw TLS `tls-cold-origin-window-47031-20261211T005454Z/pair-results.json`
 SHA-256 `1cf6feefc8011b8bbf3dbd35bfe325033f9d94b69450f1ab706afe5975f1973e`.
 Neither treatment is a qualification candidate or a production change.
+
+## Ext/TCP hub admission pressure reproduced without WAN loss
+
+Stager `e183d2e` used the pinned `fd780f4` stage observer on the real,
+cold AWG Ext/TCP SOCKS download, seed 47031/147031, eight-second send
+window and 200 ms RTT without injected loss. The app verified 58,624,448
+bytes at **56.922 Mbit/s**, with **259 ms loaded p95**, 273 ms maximum,
+40/40 replies, zero netem drops and a drained link. Hub engine drops
+reached **2,779**, reproducing the earlier 2,396-drop result.
+
+Across 379 hub router samples, queue depth p95 was 228 out of 256 and
+admitted residence p95 was 2.060 ms (max 6.782 ms). The 504 joined
+outer marks had 122.728 ms p95 from local write start to full frame
+publication and zero reported trace drops. The 50 ms socket samples
+only bound unsent residence p95 to 0–100.050 ms. These are aggregate
+stage observations, not a byte map to the slow pings. The trace
+reproduces host admission loss, but does not put all 59 ms of loaded
+p95 excess in the engine or justify a total Send-Q cap.
+
+Raw `summary.tsv` SHA-256
+`7e9469e53eedc0ce9407cd6b6dc00c815feb1495308de72e97e35174506dc980`.
+`stage-summary.json` SHA-256
+`7fda3badfc543b4cedff1ba21ae36a0c045d3bdbc8bc41783f85ef449a0b6e2f`.
+
+## µTP one-shot UDP repair with genuine ACK accounting
+
+The private 16+2 witness in `359b8e2` failed its final common-budget
+check. The real stock `Read` can send a standalone window-opening ACK
+before the first manually advanced reverse budget in the fixture, which
+denied one write. This is a fixture failure, not a passing repair result.
+`82ee054` reproduced it in the archived test and accounted for the native
+48-byte IPv4/UDP ACK through the unchanged reverse pool and pacing.
+
+The corrected tagged binary passed once on fresh rootless loopback UDP
+sockets. Two explicitly omitted originals were reconstructed and the
+real ordered receiver read 20,160 exact bytes. Both the standalone ACK
+and later piggyback traveled before authenticated feedback. Neither
+released 20,160 bytes of forward flight or trained RTT. Only the valid
+repair receipt retired that flight and cut the stock window once, from
+65,536 to 32,768 bytes. A reordered older authentic receipt did not cut
+again, and the late native original did not redeliver. Both directional
+budgets recorded zero denials, including the native control and repair
+traffic. The SHA of the exact ordered payload was
+`ea4302be37699662bad9df55267dd9883869dc68f0f1b4cfc5b00db066fc96bb`.
+
+Raw witness SHA-256 `62bef7f50be5561decbb4aa615c09c4e6d3b5a75fd5bb3f0632efb4c8cae1449`.
+This test used forced omissions in a single block, with no WAN, SOCKS
+or throughput score. It does not show that clean ACK feedback stays
+live across many protected blocks or that random loss meets the gate.
