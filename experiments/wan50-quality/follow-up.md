@@ -3593,3 +3593,42 @@ the same pressure waveform and gate, not just the same config.
 
 Raw pair summary SHA-256
 `fd7cbb3a433dd435fefcc1d992f33091da113edd430f84db0c19fae57426c882`.
+
+### Isolated µTP re-entry sustains 57.238 Mbps in the burst-only model
+
+Independent offline race run `t24s` replayed the factorial
+source snapshot on top of `b40faa0`. It keeps the old
+oracle-assisted arm only as a historical comparator. The
+four stock and sender-only arms never read receiver bytes
+or simulated FIFO state to change the sender window.
+Both clean and fault scenarios use the same eight-second
+ordered-receive measure and two-second drain.
+
+| Model scenario | Stock | Re-entry only | New pacer only | Both, sender-only |
+|---|---:|---:|---:|---:|
+| Clean | 63.407 | 63.407 | 12.572 | 12.572 |
+| 1% in each direction, 47031/147031 | 0.966 | 4.288 | 0.989 | 3.980 |
+| 1% in each direction, 47077/147077 | 0.818 | 2.341 | 0.820 | 2.294 |
+| Bursty peer, no random loss | 5.877 | 57.238 | 12.574 | 12.574 |
+| 10 Mbps capacity control | 7.896 | 7.896 | 5.322 | 5.322 |
+
+Rates are ordered active Mbps. Re-entry alone retains the
+stock 120 Mbps virtual pacer and only re-arms on a native
+retransmission covered by a cumulative ACK, with fresh
+quiet RTT evidence. In the 150 Mbps burst-only model it
+produced 26 of 30 post-startup bins at or above 50 Mbps
+and drained, versus no qualifying bins and incomplete
+drain in stock. Both arms recorded the same 82,668 B of
+FIFO drops and the same 14,931,168 B of competing peer
+delivery. Fresh ACK RTT p95 was 204.025→201.073 ms, not
+loaded application p95. This result isolates the clean
+regression to the new pacer and makes re-entry alone the
+better hypothesis for the next combined-loss-and-overflow
+model. Isolated random loss still keeps it below 5 Mbps,
+neither seeded re-entry run fully drained, and none of
+these rows qualifies a real SOCKS tunnel.
+
+Archived base plus replay patch SHA-256
+`ced96c0b1d42ecc543b55bf540d91e69bbd6de13b2f65c9f78dbfbfa4b611801`.
+Independent log SHA-256
+`8f5c4ec85db19886587966bc681e06ea250bf6c9ae0ac148f24ff0c3be362052`.
