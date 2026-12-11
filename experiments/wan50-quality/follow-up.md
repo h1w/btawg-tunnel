@@ -831,3 +831,46 @@ ordered-delay bound nor an improvement under loss.
 Manifest SHA-256 `b054b205d3641b23436ed111f4ce8200c15871327b6edfc1ae2430232df0652a`.
 Raw `summary.tsv` SHA-256 `7be0a97c48e085f07a8bf2c458fa35052f3ca1ef47da08eb9737c5b8bfa348dd`.
 Raw `ordered-release.json` SHA-256 `f47b1fa1a963c6ac86dea28f2cd724f8dba1071862d5512f99adfb3d9d47c412`.
+
+## The repaired Req/TCP trace separates WAN and local echo time
+
+The successor changed only the bounded observer lifecycle so it waits
+for the exact TUN to be up. The workload and fixture binary stayed the
+same. In a separate cold AWG Req/TCP cap-only SOCKS run at 200 ms RTT
+and no injected loss, the application verified 56.447 Mbps with loaded
+p95/max 259/300 ms. All seven capture devices reported zero drops and
+the observer verified readiness plus all first 15 loaded echo stages.
+
+| Probe | Client TUN to hub TUN | Hub TUN to client TUN | Hub and origin in between |
+|---|---:|---:|---:|
+| Readiness, before SOCKS | 262.748 ms | 100.450 ms | 0.195 ms |
+| Loaded 1 | 107.910 ms | 191.671 ms | 0.093 ms |
+| Loaded 8 | 181.318 ms | 108.941 ms | 0.126 ms |
+
+The hub-to-origin part was at most 0.179 ms for the 15 joined loaded
+probes. Of 14 loaded replies above 220 ms, six were after probe 15,
+including a 259 ms reply. They were outside the stage trace window.
+The previous LOWAT pair had all excess confined to the first 15.
+Do not treat that timing pattern as universal or join an individual
+echo to an opaque carrier TCP record without an identity proof.
+The location is now bounded to one or both TUN-to-TUN legs, including
+endpoint wait, not to a particular sender queue. The mode still misses
+the latency gate without injected loss.
+
+Manifest SHA-256 `008391ac00a717f07b1c604254b0a35bb4c99724fa8a63e2d5b76300b7e02879`.
+Raw `summary.tsv` SHA-256 `b2ca03a167c993c1cad0b57fe06e8c9495e176f2034b4069972a3c8fa86c6ebc`.
+Raw `req-relay-cold-trace.json` SHA-256 `35173a82e2a0ad2624a697a7fb7fd410a2583d04266ad9d5fb05686c611b7b05`.
+
+## µTP prototype earns early ACK credit in a socket-free cold proof
+
+`56bae93` allowed the receiver to verify the exact native first-send
+prefix before the full 16-record manifest was complete. With 100 ms
+simulated propagation each way, no window seed, and one deliberately
+lost and resent prefix, the archived stock code grew the congestion
+window from 1,382 to 4,117 to 63,337 B. It delivered 60,480 exact useful
+bytes across three codewords in 1.431 s of event time. The first RTT
+sample was 220 ms, including prefix retry delay. A separate expired
+hold could only settle by genuine stock RTO and authenticated native
+retry, without clean growth. These are startup mechanism assertions,
+not an actual throughput or fairness test. The multiple-RTT retirement
+limit and forward wire budget still need their own sustained proof.
