@@ -2078,3 +2078,73 @@ Raw download confirmation logs 47032 / 47033 SHA-256 respectively
 Upload fixture SHA-256 `0da28b29ad998a36c6feaae9677176ebf2bc8dde7e233f2229b147f6c1942936`.
 Raw shaped upload SHA-256
 `88c9b554731ee93ee0d53287a87dd3fc2833c9c71f6cb479673ea7843b526fb4`.
+
+#### All three upload seeds pass 50 Mbps during active load, not cold
+
+`57d4293` / `t1y9` repeated the validated upload A/B at 47032/147032
+and 47033/147033. This build changes only the test seed/order selector
+and corresponding readback relative to `54914e4`; each pair compares
+the two actual B-direct arms from one pinned binary in separate private
+namespaces. Seed 47033 ran fit first. Both pure tests, owner-side
+unshaped smoke (`t1y8`), and both shaped pairs passed. Both sender
+and origin verified each app receipt, all 40 probe sends and replies,
+both TLS owners drained, and every qdisc had exact drained packet/drop
+accounting. Actual losses across these two pairs were 0.954–1.012%.
+
+| Upload c2h seed | In-window Mbps stock → fit | Cold Mbps stock → fit | Shared-stream app p95 stock → fit |
+|---|---:|---:|---:|
+| 47031 (original) | 37.601 → 56.246 | 28.151 → 40.549 | 2,015.167 → 1,777.082 ms |
+| 47032 | 39.453 → 52.265 | 31.996 → 40.573 | 2,058.461 → 1,932.716 ms |
+| 47033 (reversed order) | 40.124 → 55.886 | 28.994 → 40.742 | 2,044.077 → 1,852.593 ms |
+
+Client serialized Piece bytes per ciphertext byte were 1.604948 →
+1.038757 at 47032 and 1.602778 → 1.038810 at 47033, with zero
+fitted continuation frames on the measured upload legs. Both
+throughput directions now clear 50 Mbps in the active eight-second
+window in these B-direct lab cohorts. Neither cold nor p95 target
+passes, and app RTT is not loaded ICMP. This does not qualify routed
+tunnel modes or promote the candidate to production.
+
+Confirmation fixture SHA-256 `ffe114fa858626eb5a051edccd51d9dc66a90599ff7b6ce6495346574450e10f`.
+Raw 47032 / 47033 logs respectively
+`51436eeb5ca7d775a4ac1fb619255672f00730f9f59c0e7ccf17ac9a1f1c3196` and
+`dd03cc49f98b8f925f42b8216e09660f8b76b33b54bdecd6ca665835d39ccf00`.
+
+#### Fit-only phase trace under load
+
+`55478ca` / `t1yb` ran the proved fitted B-direct path at 47031/147031
+with the existing monotonic echo and setup marks. It passed, with
+57.573 in-window / 42.283 cold Mbps and 1,723.375 ms same-stream p95.
+All 40 causal rows and setup brackets were valid. The two qdiscs
+balanced and drained; sampled loss was 1.133%/1.101% c2h/h2c.
+
+The p95 probe (ID 2) took 898.533 ms from app write start to origin
+probe read, 0.056 ms from origin read to echo-write start, and at least
+824.776 ms after the echo write. Do not equate the first interval with
+wire transit: the origin app reads one probe, then admits its echo to
+the same bounded FIFO before reading the next. ID 0 spent 1,195.349 ms
+in that enqueue call. The origin next read IDs 1–5 just 0.017–0.137 ms
+after the ID 0 enqueue returned, although the client sent them 200 ms
+apart. Their echoes then reached the app in another cluster. Individual
+near-zero origin processing time for IDs 1–5 therefore does not rule
+out origin backpressure from the previous probe. This is measured
+same-stream application behavior, not an attribution of pure network RTT.
+
+Even after the origin write, all 40 lower bounds were above 200 ms
+(minimum 508.112 ms, p95 824.772 ms) on a leg with 100 ms configured
+one-way delay. Removing the observed per-probe origin read→echo-start
+interval arithmetically leaves p95 1,523.163 ms, but cannot undo the
+prior-probe backpressure or predict a changed sender schedule. There
+is no identified TCP retransmission, single socket backlog, or carrier
+credit wait for that residual from these app marks alone.
+
+Client outer connect call was 402.043 ms, Req attach 202.790 ms, TLS
+call 1,395.531 ms, metadata round trip 849.955 ms, and SOCKS ready at
+2,956.769 ms. These are endpoint bracket measurements across one run,
+not a claim that the TLS implementation or a particular setup packet
+caused the delay. They motivate a controlled fixed-credit-window
+mechanism test, while retaining the existing 8-second load and probes.
+
+Phase fixture and raw log SHA-256 respectively
+`855ff71042cd25aef6cb8f2e9044fdfcd9c7db151a9b849eb8479becf3f44653` and
+`4dcdf985838e76c0a7482764e9d42d47026d2258ddfdc868eec9203994c7ec36`.
