@@ -2642,3 +2642,33 @@ It establishes neither combined-loss benefit nor loaded p95 or
 overflow qualification. Pinned fixture and summary SHA-256 respectively
 `a23beaaf1dc6b86d741a8818b3436e679825d4b228e6004c7e02f3fccf22b929`
 and `7cf48e42bfa88711aecbeca99bba6b02a5cb8937cd3955af5fe0df4c09b32811`.
+
+### Scoped TLS Ext/TCP misses speed and latency targets with observed overflow
+
+Sealed `29c22c8b9e8d10f786405357f519b675775e4363` adds a separate
+100 Mbit/s HTB bottleneck and 86-frame FIFO to the private TLS Ext/TCP
+A/B fixture, without changing either seeded 100 ms / 1% netem leg.
+The host ran download (`t21c`) and upload (`t21f`) sequentially with
+the same sealed binary. The no-competitor fixture control had zero
+drops. The pressure control passed with 46.996 Mbit/s accepted
+competitor traffic, distinct FIFO and random losses, and drained queues.
+
+| Direction | A, SOCKS and real TUN / inner TCP | B, SOCKS and direct bytes, active / cold Mbps | B same-stream app p95 | B in-window FIFO drop increment |
+|---|---|---:|---:|---:|
+| Download | Body timed out, no SHA, 19/40 echoes | 37.372 / 28.306 | 2,736.014 ms | 14,451 |
+| Upload | Timed out waiting for origin confirmation before the window, no SHA | 33.751 / 29.215 | 3,461.871 ms | 14,031 |
+
+B received 40/40 echoes in each direction and passed the byte, pressure,
+and isolated drop-accounting guards. Its 8-second windows had 46.966
+and 46.999 Mbit/s accepted competitor offer. The two A failures leave
+no matched A/B application score. Final FIFO drops from a censored A
+run are not valid in-window counts. B's app p95 is also not ICMP p95.
+The roughly 53 Mbps arithmetic difference between offered competitor
+wire rate and the 100 Mbps limiter is gross wire headroom, not a
+guarantee of spare application Mbps. This diagnostic is not qualification
+of a production row and does not replace the roomier all-mode stress test.
+
+Sealed binary SHA-256 `04d7997df802a1406c71b851361c4a0070c3da26493ead888cdc2be87a90a009`.
+Download and upload log SHA-256 respectively
+`30c12385a83cc297ceff1dc66a9d18d048437902214af9f428f7786f46b5455d`
+and `7864e9bffe52ec17e1d3bbddad6ef9904b1f07df0dfc6a46661abbd46c18f38c`.
