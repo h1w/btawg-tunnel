@@ -915,3 +915,28 @@ queue relocation as a gain. A GSO skb may still be a single qdisc
 release unit. Before selecting a treatment, reconcile its actual
 segment-release burst with router admission and downstream service,
 and verify that pacing does not introduce another standing queue.
+
+## Req/TCP pre-SOCKS delay preceded departure at the client WAN tap
+
+Reanalysis `2a60b8d` used the repaired, sealed cap-only trace. Exact,
+unique outer TCP range matches in the readiness and first 15 probe
+brackets numbered 1,986 client-to-hub and 7,123 hub-to-client. Maximum
+tap transit was 100.289/100.434 ms, respectively. Neither receive tap
+showed later bytes waiting above a sequence gap in those windows.
+
+At readiness no new client payload left the WAN tap for 138.257 ms
+after the TUN request. The next payload departed 2.692 ms after an
+incoming segment acknowledged the previous exact prefix and carried
+17 data bytes. This is a timing coincidence at a confirmed stream
+boundary, not proof of congestion-window exhaustion, a credit receipt
+or the echo's wire identity. Under load the same explanation did not
+fit every probe. During delayed request 8, outbound data resumed
+within 1.828 ms of the TUN request and 272 exact arrivals advanced
+the receiver's in-order prefix. The observer did not match individual
+echoes to the encrypted bytes or cover the later six violations.
+
+These observations make the local Req service boundary the next
+useful discriminator. Measure usable credit, writer-lock and actual
+socket acceptance separately before changing either the congestion
+setting or credit budget. The 12,288 request-window constant is a
+maximum, not a readback of how many requests were initially sent.
