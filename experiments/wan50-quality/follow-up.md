@@ -556,3 +556,31 @@ Raw `summary.tsv` SHA-256
 `49a69caa411c86f1f8e89c7d3eaea5123fe24cf8b1d9d1ac941e3996c81baa23`.
 Raw `req-relay-pacing-pair.json` SHA-256
 `f3703c879d087d222cede83ce6324b4f2bb7fd3bfdcbde088fae3d87683b47fb`.
+
+## The guarded TLS Ext/TCP relay passes the delay-only download screen
+
+The sealed `9bfeaf0` pair compared stock routed NAT against a hub TCP
+relay on the selected, authenticated TLS Ext/TCP carrier. With relay on,
+the hub terminates the client TCP flow, dials the same private origin
+and uses an 80 Mbps pacing ceiling on the inner BBR stream. Both arms
+used the same binary and CUBIC origin, real SOCKS and Linux TUN, seed
+47031/147031, an eight-second download window and cold 200 ms RTT with
+no injected loss. The relay receipt matched the actual admitted TLS
+tuple and the hub read back the 10,000,000 bytes/s kernel setting.
+
+| Arm | SHA-verified Mbps | Loaded ping p95 / max (ms) | Origin TCP median RTT (ms) |
+|---|---:|---:|---:|
+| Relay off | 20.058 | 224 / 249 | 200.808 |
+| Relay on with 80 Mbps ceiling | 66.443 | 205 / 248 | 0.029 |
+
+Both receipts verified with 40/40 replies, ready RTT around 201 ms,
+drained netem and zero netem, qdisc or hub engine drops. Median inner
+relay RTT was 200.554 ms. The two arms do not separate the effect of
+relay termination from pacing. This is a candidate for the exact
+200 ms / 1% test, not a result under loss or an upload result. No
+production option changed.
+
+Manifest SHA-256 `fb11e98660b06e7d729f3f55d6bbc19b5bae7ee308f4c454c41580614b18f1d2`.
+Fixture binary SHA-256 `a150c4ecf5299575daecb9e91b3378c05b2db7f7d2bf60e7505f6f67039e8dc3`.
+Raw `summary.tsv` SHA-256 `d8a97d8e1fb44ac0a45f987f3fc1458acc2320d1b51364003f83b783d207119a`.
+Raw `tls-relay-pair.json` SHA-256 `b4c0f14be4d53a7e59fd6e2f5624cdab9427f02fc736174f37e8a840bba88e54`.
