@@ -174,6 +174,33 @@ Raw `activation-cold-47031-18365a0/pair-results.json` SHA-256
 Fixture SHA-256 `24c3f64e082f1ce129a946836d7df0d79109c0ad6a6da4636cd89a3f2f3e009d`.
 No production policy change.
 
+### Forced protected-socket mechanism check
+
+Exact laboratory test `343ddec` used genuine AWG engines over channel
+TUNs and two protected Ext/TCP sockets, with private loopback networking
+and no conditioned WAN, SOCKS flow or throughput score. The initial
+rootless launch failed before opening a carrier socket because the host
+PID 1 network namespace link was unreadable. A nested rootless PID,
+mount, and network namespace launcher provided a readable, distinct
+private PID 1 network namespace without modifying the test or its guard.
+Each arm used a fresh network namespace.
+
+With the explicit coded lab profile, after seven originals arrived the
+positive arm held the eighth and admitted a genuine scoped repair row on
+the second socket. It recorded one authenticated input, one exact
+reconstruction before release and one late-original suppression. The
+blocked-sibling arm recorded no early coded receipt or reconstruction
+and delivered the original only after release. Both arms passed replay
+rejection and publication retirement checks. This proves that specific
+held-eighth case when the other seven originals already arrived. It does
+not establish automatic activation, recovery of arbitrary missing TCP
+prefixes, or WAN goodput or loaded latency.
+
+Raw `protected-mechanism-343ddec-nested-loopback/results.json` SHA-256
+`c07f163227c8c80217408349ececdd1bb845d9d8e3e40824c709fab033ff1a29`.
+Binary SHA-256 `ca1a19ff68170e55b4e94cb315b9da97d53c2f2e11546182755979be41d27482`.
+No production changes.
+
 ## Req/TCP one-range forwarding positive observation
 
 `f0879cb` ran one stock-fixture real SOCKS download pair at 200 ms RTT
