@@ -141,6 +141,41 @@ per flight at 1% independent packet loss. A design that needs an entire
 loss-free round to grow may not reach the user's target. Raw result
 SHA-256 `787c316f3ded64bd9f748013dba891ed38f9222431a811fa5e1ca3af848c8630`.
 
+## First live uTP recovery-credit pair
+
+`81e75d6` adds a lab-only post-cut credit mechanism. It retains
+stock SACK repair and the immediate ordinary window decrease. After a
+fresh quiet interval it may restore only bounded, newly acknowledged
+non-retry bytes, up to the pre-cut window and existing peer/write caps.
+It retires the credit on loss, timeout, adverse or stale feedback.
+Both roles attested the exact off/on setting with the same executable
+SHA-256 `d7bf05462e63ef626bc9503e43162ac707f83970b1055aa31e40558ce7c8444d`.
+
+| Cold real AWG Ext/uTP SOCKS down arm | Verified bytes | Goodput | Loaded p95 / max | Replies |
+| --- | ---: | ---: | ---: | ---: |
+| Credit off | 1,293,084 | 0.709 Mbps | 2,035 / 2,238 ms | 40/40 |
+| Credit on | 1,533,772 | 0.813 Mbps | 2,200 / 2,213 ms | 40/40 |
+
+Both arms used the unchanged 8 s send window and pre-attach
+200 ms RTT / 1% in each direction, seeds 47031/147031. Both SHA
+receipts verified, netem drained, and original transport identities
+held. The control's inner trace was censored by the hub timestamp
+bound, while the independent outer join passed. The treatment did
+not observe an in-window inner TUN gap. Neither verdict demonstrates
+absence of a delivery stall.
+
+The mechanism was exercised. In-gate heartbeat bounds show seven hub
+episodes, granting **6,005–11,077 B**, and six client episodes granting
+exactly 25 B. Hub episodes were discarded due to new loss or stale
+evidence. The throughput change is small and p95 got worse. Do not
+promote this treatment or do another parameter sweep. The offline
+model also did not sustain target flight under multiple losses per
+RTT, and the alternative cohort model was sensitive to the seed and
+capacity contraction. The next policy must address those limits before
+claiming a high-flight improvement. Raw off/on attribution SHA-256s
+`03028c77c444c353fb2d8c26178cb3ec9381c017664f32e3228733ea92f37b8b`
+and `d2e85b92ec8da1a3862eb1e881a4ff43e339a9a47929dfaf1c6b4fd8aadfd421`.
+
 ## Independent release, offline boundary and model
 
 `wan50-utp-isolated-delivery-lab` commit `55995e4` tests independent
