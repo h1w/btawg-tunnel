@@ -2946,3 +2946,47 @@ Bundle manifest SHA-256 `642b275ce6aca42f8166cc6fae25018af787efcaec34839ad4e0ce7
 Down/up summary SHA-256 respectively
 `0aa0f15dedea2bd15ad7091bdd081d3a1496948b0264476daf38bcd7c80f723c`
 and `472ba26a234c250bcf38966e4314bac0a0a25f296dc349d3995ef636c77a7439`.
+
+### TLS Ext/TCP download trace separates inner backlog from an outer send queue
+
+Sealed diagnostic `8d58978`, host run `t234`, used the historical
+100 Mbps / 86-frame bottleneck with 47031/147031 (100 ms and 1%
+per leg). It is not the 150 Mbps production-matrix profile.
+Both arms retained the actual SOCKS app. A used the real TUN
+and inner TCP. B relayed bytes directly through TLS Ext/TCP.
+
+| Arm | Application receipt | Loaded same-stream application p95 |
+|---|---|---|
+| A, real TUN | Timed out, 5,865,472 raw bytes read, no verified goodput | Censored, 20 of 40 replies |
+| B, direct byte relay | SHA verified, 30.899 Mbps cold / 35.373 Mbps active | 3,399.235 ms, 40 of 40 replies |
+
+Neither arm passed. B exceeded the existing origin notsent
+limit by 1,912 B and had 15,446 in-window router FIFO drops
+according to the full gate counters, separate from final netem
+drops 90/839. A's final netem drops were 48/1,084 and its trace
+observed 4,371 router FIFO drops across the sampled subset of
+the send window, without a completed application receipt.
+
+Each arm had 32 samples inside its actual eight-second sender
+gate. In A, the first and last samples were 109 ms after start
+and 138 ms before end. Over those samples, hub inner TCP ACKed
+2.276 MB, with 1.808 MB median notsent. Hub outer TCP ACKed
+2.444 MB with median notsent zero, and the receiving app
+recorded 2.357 MB of socket progress. Median sRTT was 241.7 ms
+at the hub inner TCP socket and 201.4 ms at the hub outer
+socket. These are smoothed socket estimates, not app p95.
+The origin spent 7.754 s receive-window-limited in A versus
+7.749 s in B, despite 5.182 versus 34.282 MB of origin ACK
+progress. That counter alone does not explain the gap.
+
+In the timed-out arm the backlog was visible on inner TCP
+while the outer send queue often had nothing unsent. This
+narrows the next test to the edge that releases inner packets
+into the carrier, with ordered accounting across that edge
+and outer ACK progress. It does not show whether stalls begin
+in inner loss recovery, pacing, or carrier consumption, and
+the failed pair is not an estimate of the causal benefit of
+removing TUN.
+
+Bundle manifest SHA-256 `1b4e1dfc08a66d404a067846ada6f77fdec2c9065ef031b8799aa1617a35c9a8`.
+Raw shaped log SHA-256 `f4867e43737ab557f66e23806139d68a0596fcc4db299579e2494989afe24f4e`.
