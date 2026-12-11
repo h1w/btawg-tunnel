@@ -1272,3 +1272,17 @@ gaps, not a count of physical WAN drops and not join evidence for
 particular TLS pieces, native TUN writes or loaded p95.
 
 Raw `postflight-header-clock-audit.json` SHA-256 `c7a690531b356d8b573debb51127231f1ae83170ac575f1d49e900c4a6f8d749`.
+
+The strict-prefix piece audit located real ordered release without
+establishing the full recovery criterion. On the download, the
+403.410 ms hole closed via two subranges rather than one full-range
+resend. A following verified piece reached the receiver before
+closure, then returned from native TUN about 21 ms after closure.
+On the upload, a following verified piece waited at least 202.447 ms
+from its own arrival until prefix closure, then returned from
+native TUN in 4.178–4.384 ms. The first covering ACK brackets did
+not strictly separate on this upload case. Neither individual mark
+is a loaded ping, a full unambiguous recovery join, or a treatment
+comparison.
+
+Raw `postflight-prefix-joins.json` SHA-256 `9c355b6f6287924f954a7d57c48c846d2bf0477412b8b28e86d17259c859c6c6`.
