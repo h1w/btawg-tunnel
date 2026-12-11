@@ -1480,3 +1480,24 @@ overall local comparator failed. Neither arm is a WAN score and
 there was no shaped link or product change.
 
 Raw `first-race.log` SHA-256 `0b15c4100ea30b5e5d65c7fca0a031c070bfc02f275cba3d1e9d4a3d4f3dedf1`.
+
+The detached diagnostic reproduced the origin's broken pipe after
+the verified upload. A logging-only repeat then saw TLS
+`CloseWrite` install an expired write deadline on the raw TCP
+socket, immediately followed by an I/O timeout writing the next
+17-byte Req REQUEST credit. This is a carrier-control write in the
+still-needed direction, not extra application data after FIN.
+
+The test-only `d6ea307` control suppressed just that terminal
+expired stamp for the dedicated direct-byte arm, kept the finite TLS
+alert deadline and required TLS itself to reject subsequent app
+writes. Both SHA payloads and both EOFs verified in both arms of
+the control run. All four policy negatives still passed. The direct
+arm reached 2,048 of 2,048 Req receive slots while the app reader
+was paused. Preserve that saturation when designing the bounded
+production-facing contract. This isolates the half-close failure
+in the local diagnostic, not the general WAN slowdown. The wrapper
+is not a deployable deadline fix and the link was unshaped.
+
+Raw `deadline-race.log` SHA-256 `88dd65e13d8e0ee9208227226c055a7079f4c0e513d95f8b5bcaf28f3a3b2d32`.
+Raw `deadline-control-race.log` SHA-256 `167e9ae89c14426631f6f12ac1466cc0c99bdd44d3b80b3b6e02ffcefe838dc1`.
