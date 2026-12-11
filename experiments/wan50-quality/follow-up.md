@@ -1603,3 +1603,31 @@ Reviewed owner raw `owner-shaped-pinned-proof.log` SHA-256
 `b77a381085ddceeced8ae697930384356167872e0dfc2d231a04faf1ea940c2f`.
 The shaped input digest manifest SHA-256 is
 `172f2573df94cde2e50aaf2f76b3bde2ab0a57c3b54ee81c00ef220b60c03327`.
+
+#### The nominal origin comparison is not an overflow check
+
+The clean rootless loopback control `t1wh` stalled reads until the
+nonblocking writer hit backpressure, then drained and verified SHA
+and EOF. With requested `SO_SNDBUF=262144`, the paired readback had
+`SIOCOUTQ=544795` bytes and `SO_SNDBUF=524288`. All 577,536 accepted
+bytes arrived intact. Three other cases (default twice and a 64 KiB
+request) also verified the full body. Thus comparing those two
+numbers alone can falsely label a plain TCP queue as overflowed.
+It is not a demonstration that queuing delay is harmless.
+
+The follow-up `62d0678` reclassifies just that comparison as telemetry
+in the test-only shaped TLS Req harness. No socket setting, carrier,
+origin, file data, qdisc or existing absolute outq (8 MiB), notsent
+(4 MiB), Req ring (2,048 slots), receipt and drain check changed.
+In `t1wj` the same shaped B-only seed passed these lab checks with
+verified EOF and SHA in both directions. The paired origin readings
+were 1,299,528/1,279,488 bytes. Both netem backlogs cleared. Download
+was **42.426 Mbps** after the first byte and **22.109 Mbps** cold;
+this remains below 50 and still has no loaded latency or eight-second
+directional receipts. Historical exit statuses above are unchanged.
+There was no additional performance or production change in this control.
+
+Raw control SHA-256
+`e3a17644429c3242a9e4a8327aa9bdfc9ee2067e4eb11ebcddf5b4e92b940719`.
+Raw `owner-shaped-valid-queue.log` SHA-256
+`1155bb93f966a9b971aebb71b4a3e93587d7bff247b2660d0a2179a1577a7e3e`.
