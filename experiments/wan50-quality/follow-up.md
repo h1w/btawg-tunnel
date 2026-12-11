@@ -2505,3 +2505,37 @@ same bounded rule against native cold and stressed repeated-loss
 cohorts first; do not make a sender or product claim from the
 oracle alone. Independent replay log SHA-256
 `fe1eb5112ff5c17f0ddf65e965a4eddfb3da3c146f10819fd0d1754cb91f7a63`.
+
+### Halving the AWG Ext/TCP inner send buffer cuts flight, not delay
+
+`f4ebe5f281fca729e14228c783b1964741d7aa66` builds the exact `de769cf`
+fixture with one client-inner `SO_SNDBUF` overlay. Effective buffer
+8 MiB stock vs 4 MiB treatment, Reno unchanged. The real SOCKS input,
+opt-in AWG Ext/TCP WAN profile, outer BBR and private TUN/NAT remain
+fixed. Both paired 64 MiB uploads verified exact SHA/EOF under the
+configured 100 ms / 1% in each direction before attach; `t20y`
+47031/147031 stock first, `t20z` 47032/147032 treatment first. The
+first seal and the committed second seal used identical binaries;
+the runner differed only in `--seed` help text. No external load or
+separate queue-overflow stage. The first pair used a fixed-size
+verified upload, not an eight-second cold acceptance case.
+
+| Seed | Verified Mbps stock → bounded | Inner sender sRTT p95 stock → bounded | Max sampled inner unacked segments stock → bounded | Outer client sRTT p95 stock → bounded |
+|---|---:|---:|---:|---:|
+| 47031 | 56.755 → 33.732 | 622.030 → 647.222 ms | 6,747 → 3,365 | 203.706 → 202.268 ms |
+| 47032 (reversed) | 51.066 → 26.789 | 678.128 → 1,204.990 ms | 6,727 → 3,341 | 204.182 → 201.304 ms |
+
+The candidate was exercised: maximum sampled outstanding inner
+segments roughly halved in both seeds. Goodput fell below 50 Mbps
+and the inner delay tail grew. All eight final netem readbacks
+drained with packet/event equality, and the hub engine had zero
+drops. Reject the smaller buffer as an improvement. These p95s
+are quantiles of TCP smoothed RTT samples, not ordinary loaded
+ping or application p95. Next isolate pacing or trace delivery/ACK
+delay with the original 8 MiB buffer; do not infer a production
+default from this negative screen.
+
+Binary SHA-256 `056486be4c55c325494e2ef6ab720c184bed6db715f68a2a7361e2a7622352d6`.
+Summary TSV SHA-256 47031 and 47032 respectively
+`1116bed9add5de9ba5ffb33523adbb4ea07868057880ee1d5ffd8ed5c74b0758`
+and `69a059fa9272ac2a9b74be85c35507fd39ffc33991e62aae57d04eb951f44bd3`.
