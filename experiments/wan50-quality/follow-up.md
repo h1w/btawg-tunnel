@@ -1388,3 +1388,32 @@ were separately exercised. Do not advance this row policy to a
 WAN implementation on these results.
 
 Reproduced cohort report SHA-256 `ea46ca4786ab90a0203a73e1689e812f18bd980934228b27f5351e6532378bc6`.
+
+## Native µTP recovers late in a clean-forward control
+
+The `ed3c727` offline stock sender/receiver test passes with the
+race detector. It keeps a 72 Mbps shared serializer, 100 ms
+propagation each way and a competing offered stream. One charged
+forward erasure takes the actual native 2 MiB to 1 MiB cut and
+native retransmission. Both arms still miss the first three 200 ms
+bins. At 20 s after the cut, the three 200 ms bins each verify at
+least 1,258,740 newly admitted bytes, equivalent to at least
+50.350 Mbps of native payload. This is additive growth on a clean
+forward path, not a cold eight-second or steady-loss pass.
+
+The arm with periodic reverse erasures covered 168/168 dropped STATE
+edges with later genuine cumulative ACKs. Both arms delivered all
+23,241,400 peer bytes. There were no serializer drops and forward
+queue dwell peaked at 155 µs. Maximum late native per-original
+credit hold was 201.307/202.198 ms, not an authenticated whole-block
+settlement measurement.
+
+For the separate whole-block sizing test, atomically released
+blocks at 3.2 ms can yield only 1,249,920 B in the worst-aligned
+200 ms bin. At 3.170 ms with a bounded 207.170 ms verified
+settlement time, the sufficient reservation is 1,330,560 B and
+1,056 reusable slots at every admission. This gives the next
+protected-path test a falsifiable requirement. Lowering parity
+overhead cannot by itself make 1 MiB of retained credit sufficient.
+
+Raw `host-race.log` SHA-256 `e487aeae83d4118c2b6ff40f9d89f0b2bbeb6bbfa7e1c64475702b8a3360970e`.
