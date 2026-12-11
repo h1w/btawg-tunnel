@@ -2175,3 +2175,36 @@ shared app result. This check is unshaped and makes no performance or
 production claim. Independent raw logs, pure then loopback, SHA-256
 `052d6f859f1a11a181486a7df7a22efc2c4398b757759deab4e29643b36a6c9b`
 and `e6d9cf339c9a91fe1be8cc8282bac2eeebe02964e5a710829e34b5e1b55d4a45`.
+
+#### Reducing fixed Req credits quickens startup but starves the sender
+
+`9fba2b6` / `t1yh` compared local fixed receiver windows 12,288 and
+2,048 on both endpoints of the fitted direct TLS byte path, with the
+same advertised ceiling of 12,288. Unshaped smoke and the matched
+shaped 47031/147031 pair passed the app SHA/EOF, all 40 echoes and
+setup brackets, exact credit readback, and packet/drop/drain guards.
+
+| Fixed local credits per receiver | In-window down | Cold down | Same-stream app p95 | SOCKS ready | Client TLS call | Hub empty-credit waits after pre-app snapshot |
+|---:|---:|---:|---:|---:|---:|---:|
+| 12,288 | 56.328 Mbps | 42.742 Mbps | 1,576.068 ms | 2,385.442 ms | 1,478.937 ms | 0 |
+| 2,048 | 34.832 Mbps | 28.401 Mbps | 1,741.204 ms | 1,620.678 ms | 709.514 ms | 244 |
+
+The small fixed window shortened client startup by 765 ms in this
+pair but lost 21.496 active Mbps and worsened p95 by 165 ms. Hub waits
+sum to 7.910 s from the pre-app snapshot through retirement, not
+necessarily within the eight-second measurement window. Both roles
+had written their complete initial window before app traffic. The
+observed wait supports credit starvation in the small-window arm,
+not an attribution of all delay in the reference arm. It occurred
+despite the candidate's ideal 3.14 MB of useful payload credits being
+above the simple 1.50 MB bandwidth-delay product at 60 Mbps. Pipeline
+and replacement-credit timing matter. Do not select fixed 2,048.
+
+Next compare the fitted reference with a small initial window which
+can promote locally to the same 12,288 ceiling after existing TLS
+authentication, with no wire, timeout, or workload change. Keep
+start-up gains separate from bulk and p95 measurements. These are
+one matched download pair and a hypothesis, not a row qualification.
+Fixture and raw log SHA-256 respectively
+`088e8adae8466cee13f395293b1829239e086283e4b68b4ed11ae33c9cd05dcc`
+and `bed2225dcdee493a3c723d84b0211c29781a808dcda6db1b2680d71b69a09751`.
