@@ -4141,6 +4141,26 @@ down/up versus +1.73/+1.64 s in stock. Do not attribute the
 gain to earlier activation. Keep the original eight-second
 send window and elapsed receipt score in future pairs.
 
+The same receiver-counter reduction on the fresh seed pairs
+also rejects a startup-only explanation:
+
+| Client/reverse seed | Stock → candidate late down Mbps | Stock → candidate late up Mbps |
+|---|---:|---:|
+| 47032/147032 | 39.400 → 53.609 | 53.733 → 53.825 |
+| 47033/147033 | 41.463 → 31.658 | 49.990 → 42.282 |
+
+Seed 47033 already had fewer candidate bytes at the first
+sample after +3 s in both directions (4.942→2.632 MB down
+and 7.121→5.155 MB up), and both late slopes also fell.
+Its candidate downlink receiver promoted later than stock,
+at +2.329 s versus +1.696 s. Its candidate uplink receiver
+promoted earlier, at +1.592 s versus +1.753 s. This rules
+out treating promotion time or a boost to cold flight alone
+as sufficient. A replacement needs to maintain service in
+the later pressure interval too. These are receiver TCP
+counters at observed sample times, not an additional set of
+qualifying transfer rates.
+
 ### Req/TCP loopback control separates a missing credit from a held writer
 
 `t25g` independently replayed sealed `975a2ef` five times
