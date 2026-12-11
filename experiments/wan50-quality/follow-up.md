@@ -2990,3 +2990,56 @@ removing TUN.
 
 Bundle manifest SHA-256 `1b4e1dfc08a66d404a067846ada6f77fdec2c9065ef031b8799aa1617a35c9a8`.
 Raw shaped log SHA-256 `f4867e43737ab557f66e23806139d68a0596fcc4db299579e2494989afe24f4e`.
+
+### Exact stock TLS Req/TCP also misses both targets under measured pressure
+
+The locked `t23c` run used the same `d64ea04` reporting bundle,
+exact production `de769cf`, real SOCKS/TUN path, an eight-second
+actual-sender gate and 150 Mbps / 86-frame queue as the stock
+AWG Req/TCP cells. Independent netem seeds were 47031/147031,
+100 ms and nominal 1% in each direction.
+
+| Direction | SHA-verified Mbps | Probes | Scheduled-population ICMP p95 | Gate FIFO drops | Separate gate netem drops c2h/h2c |
+|---|---:|---:|---:|---:|---:|
+| Download | 2.924 | 40 / 40 | 616.393 ms | 2,347 | 30 / 342 |
+| Upload | 11.836 | 40 / 40 | 1,171.774 ms | 5,480 | 355 / 83 |
+
+Both cells verified concurrent overflow and drained. Accepted
+competitor offers were 43.906/43.553 Mbps, with five probes
+covering bursts in each direction. The actual TCP sender used
+CUBIC for download and Reno for upload. This resembles the
+AWG Req/TCP directional gap on this seed, so replacing AWG
+encryption with TLS in the stock TUN path does not by itself
+remove the slowdown. The two independent runs do not establish
+which common layer limits each direction.
+
+Summary SHA-256 `e704fac12bb569e5fb3de8df1aeba0b1a6dfb3dfa0657b943b5e93db9bdd5eeb`.
+Raw down/up `result.json` SHA-256 respectively
+`e3e2432d29d8fdac2e5e41d1d63be5e49b17cbb66024482b097e99396363aa3d`
+and `d592ffc5d9f63ad72ec724ba7a124d5d542496ba93c643d2c3995727e196d659`.
+
+#### Two rejected runs exposed collector failure modes
+
+Native observer-only replay `t23b` had a valid body receipt in
+both directions but no valid pressure result. The live client
+UDP collector unpacked all rows from an unfiltered socket table
+as one socket. Download has no UDP queue samples, and upload
+has just two per endpoint, both after the sender gate. A zero
+socket-drop delta in those samples says nothing about drops
+under load. Independently, the last in-window netem read was
+346/296 ms before the download/upload window end, outside the
+existing 250 ms boundary rule. Only 18/14 netem snapshots fell
+inside the gate. Pin the already identified carrier cookie and
+keep pressure sampling independent of optional socket polling.
+Rejected pair summary SHA-256
+`4f59f2599dc6d1ef08a38245ff421fecf0813017cff6a04500de51f7ec4a6242`.
+
+The next stock TLS Ext/TCP run `t23d` logged a body receipt
+(4.178 Mbps) on download, but the pressure sender and probe
+JSON files were empty and the matrix reporter aborted. No
+pressure result is scoreable and upload did not run. The
+reporter must preserve the invalid reason and continue serial
+cells without treating missing telemetry as zero loss.
+Raw invalid `result.json` and body-only `app.log` SHA-256
+`38a4477f4101de59d570a0c269cae63f7055fdcd7cc6489e33bf05af34d3fabb`
+and `5a1bdc4979f58cdb70085880f1383bbea7088ff648b9dc5bde81f921a934a860`.
