@@ -986,3 +986,26 @@ and prefix release before treating the remaining delay as another
 loss-repair target. No new traffic was used for this calculation.
 
 Raw `postflight-v2-all-probes.json` SHA-256 `37d032d248b73628a89792ba44e4ea4830bafdf19b2660ce1157cb00fdc3d511`.
+
+## TLS Ext/TCP selected byte ranges separate three sources of latency
+
+The immutable v2 trace includes protected write offsets and WAN taps
+before and after netem. Readback of four residual probes located
+different delays. Probe 1's hub reply span took **47.881–48.042 ms**
+from protected write to complete departure before netem. The matching
+wire copy then crossed in about 100 ms. For probe 7, the first client
+request copy did not arrive in the checked trace. The exact matched
+repair departed about 369.5 ms after it and also crossed in about
+100 ms. Probe 24's reply span arrived at the client on time, but
+took **25.848–25.990 ms** from span receipt to the protected release
+bracket. Probe 38 had about 22.3 ms of client-side and 33.6 ms of
+hub-side pre-netem departure delay, plus a hub-to-client prefix wait.
+
+These are different boundaries. Neither the local origin RTT, a
+single standing queue, nor only one class of retransmission accounts
+for them all. The older delay-only relay also had a late first probe
+(248 ms), but no matching protected extent trace. Do not equate its
+queueing stages with this combined run or change congestion settings
+based on an unexplained pre-departure interval.
+
+Raw `postflight-v2-selected-extents.json` SHA-256 `09a1aea0bd3eb65b40d51a598272853953cb184159d1c464ea699da326068f18`.
