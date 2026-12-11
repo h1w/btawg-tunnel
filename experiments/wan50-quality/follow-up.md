@@ -4037,3 +4037,39 @@ Manifest SHA-256
 `50b0d7e6a6f9aa001c81b10bf4d4787995b0903916ce3bb4b930d433ff569c21`.
 Raw summary SHA-256
 `b48a928120f8f47f967f8b7c4375aa984eb0ede21e53b22687da3e438aa8e921`.
+
+#### The late native download samples clear 50 Mbps, not the cold score
+
+The provisional `t25f` receiver socket counters give a
+separate diagnostic. Subtract the first in-window sample
+at or after +3 s from the final in-window sample, without
+interpolation or dropping the tail from the actual score:
+
+| Direction | Stock sample interval / TCP Mbps | Candidate sample interval / TCP Mbps |
+|---|---:|---:|
+| Download | 3.084–7.596 s / 40.283 | 3.087–7.587 s / 51.505 |
+| Upload | 3.120–7.610 s / 36.722 | 3.119–7.637 s / 48.330 |
+
+These are slopes of TCP received-byte counters, not SHA-verified
+application goodput over the scoring interval. They show that
+the candidate can deliver more in the later sampled phase,
+but do not justify a warm test or excluding startup/drain.
+The local candidate Rx promotion actually happened later
+relative to the harness transfer-start mark, about +2.10/+2.26 s
+down/up versus +1.73/+1.64 s in stock. Do not attribute the
+gain to earlier activation. Keep the original eight-second
+send window and elapsed receipt score in future pairs.
+
+### Req/TCP loopback control separates a missing credit from a held writer
+
+`t25g` independently replayed sealed `975a2ef` five times
+with Go's race detector. With no credit the test's sender
+made no socket write before one credit was supplied. With
+one credit and a deliberately held writer mutex, the sender
+consumed the credit and still could not reach the socket.
+Both pieces verified, no replacement credits leaked from
+the two controlled sends, and the peer read EOF only after
+the accepted bytes drained. This is a private loopback
+instrumentation control. It does not show which boundary
+limits the real WAN path or justify changing the credit
+window in production.
