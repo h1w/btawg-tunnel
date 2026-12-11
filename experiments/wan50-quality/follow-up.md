@@ -3636,3 +3636,94 @@ Independent log SHA-256
 `8f5c4ec85db19886587966bc681e06ea250bf6c9ae0ac148f24ff0c3be362052`.
 Sealed companion log SHA-256
 `2e4dd8d1e62c4132771c11169a993ad660163d61db8714f76a11770714efbcba`.
+
+### Removing the TLS Ext/TCP inner pacing limit does not pass
+
+The locked diagnostic `t24w` used the same binary from `945e760`
+for both arms. The download went through SOCKS, TLS Ext/TCP and
+the real TUN in arm A, with 200 ms RTT, 1% in each direction
+(47031/147031) and the historical 100 Mbps/86-frame pressure
+fixture. The intervention disabled the pacing ceiling only on
+the nested hub TCP sender. Both run manifests passed.
+
+| A (real TUN) | Verified body / cold Mbps | Bytes received in 8 s | App p95 |
+|---|---:|---:|---:|
+| Stock | No receipt (body read timeout) | 2,408,448 | Censored (16/40) |
+| No inner ceiling | 13,434,880 / 5.410 | 6,307,840 | 9,707.509 ms (40/40) |
+
+The candidate read back the unlimited ceiling throughout
+all 32 in-window snapshots. Inner effective pacing median
+rose from 262,144 to 1,280,920 B/s while peak inner
+`TCP_INFO.notsent` grew from 2,570,204 to 3,918,548 B.
+The paired outer hub smoothed RTT medians were 202.740 and
+201.159 ms. These observations locate a large delay beyond
+what the outer RTT represents. They do not prove a causal
+improvement: the arms' gate transit differed
+(102.483 vs 961.952 ms) and the candidate's pressure witness
+rejected a 47.011 Mbps offer against the existing 47.000 Mbps
+ceiling, despite observing 4,455 FIFO drops in-window.
+The direct-byte arm B was not the pacing intervention.
+No production change or matrix replacement is warranted.
+
+Raw stock SHA-256
+`f067a137acb2efef6427ffdd3b59ae6703b721d8294434ed0fa299716ab6fc26`.
+Raw candidate SHA-256
+`b08f6e0f9040ca42dafeb559175d9e9ade859a756a22900eb8d55de3011139d3`.
+
+### TLS Req/TCP ACK-byte credit is an unshaped mechanics check
+
+The `a8a6000` direct-byte lab accepts an unshaped private
+namespace only and explicitly rejects the shaped gate. It
+keeps the same effective 3 MiB origin buffer in both arms
+and replenishes at most 2 MiB of write credit from same-socket
+ACK progress. The worker's final unshaped pair verified both
+receipts and all 40 echoes per arm. Cold goodput was
+103.787/82.070 Mbps (stock/candidate), with p95
+159.852/218.150 ms. This validates accounting, not an
+improvement under loss. Do not run that artifact as an RTT
+and pressure candidate or count it in the production matrix.
+
+### µTP re-entry fails when random loss and FIFO overflow coincide
+
+The independent race replay `t250` of sealed `876911b` matched
+all eight stock and fixed-pacer re-entry rows exactly. This is
+the vendored sender/receiver under a simulated 150 Mbps service,
+200 ms RTT and independently seeded 1% loss each way, not a
+SOCKS benchmark.
+
+| Peer profile | 47031 stock → re-entry | 47077 stock → re-entry |
+|---|---:|---:|
+| 15 Mbps average, bursty | 1.397 → 1.397 Mbps | 2.000 → 2.754 Mbps |
+| 44 Mbps average, bursty | 0.599 → 0.830 Mbps | 0.745 → 1.439 Mbps |
+
+Flight stayed below the 1.25 MB useful BDP throughout every
+8 s window. Under the stronger peer load the re-entry receiver
+was held behind a sequence hole for 42.6–45.2% of the window.
+Both candidate runs under that load increased FIFO drops and
+retried more packets without fully draining. The earlier
+57.238 Mbps was real within the burst-only model, but it does
+not carry over to random loss plus overflow. Retain the loss
+trace, not the policy, for any production candidate.
+
+Worker raw SHA-256
+`6250d2bc0b0259c52d4b0674c067b1d26aa0192e9ffb0d0af9cde07e5ac911e0`.
+Independent log SHA-256
+`175231cd5e2e2ec4ccc38b326a2317924e55e909ea3cea38f3cf7c824573105f`.
+Exact matched rows SHA-256
+`70f0ddc1f43a5dd21e21a3de6beddd3a048732b432d2ccc343f093c3ef3c0eb0`.
+
+### AWG Ext/TCP uplink: pressure valid, inner TCP attribution absent
+
+Stock trace `t251`, observer `4c249d6`, saw a 43.886 Mbps
+pressure offer, zero missed scheduled frames and 7,869 FIFO
+drops in-window. It recorded 40 complete ICMP paths, but
+zero qualifying TCP data/ACK joins. In particular the
+SYN-selected flow could not be tied to the live application
+at all boundaries. The body and ICMP readouts of 37.593 Mbps
+and 1,074.661 ms cannot replace the accepted matrix cell or
+support packet-level TCP localization. The next attribution
+step must use the existing raw captures to locate the missing
+join, without relaxing the acceptance checks.
+
+Raw summary SHA-256
+`5e2c47dfd8b0992b7b1ce1a3ae0e1b605a3d84cab86fd5d39c12f27ab27ec004`.
