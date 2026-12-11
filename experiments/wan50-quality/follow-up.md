@@ -4001,6 +4001,41 @@ Independent log SHA-256
 Exact matched rows SHA-256
 `c86bc1806cda36a3ffaceaae99f6322fa66521d91812eae5bab564a80e94d613`.
 
+#### Earlier µTP timeout exposes full-flight retransmission cost
+
+`t25k` independently replayed sealed `24f6ae2`. Both
+manifests verified and all five selected scenario rows
+matched exactly. A 1.3 MB diagnostic congestion-capacity
+override reached 50.563 Mbps ordered in the clean model,
+calibrating this control above the requested rate. Both
+arms held that same overridden capacity.
+
+| Model scenario | Fixed capacity | Fixed capacity and earlier RTO |
+|---|---:|---:|
+| Clean | 50.563 Mbps | 50.563 Mbps |
+| 1% in each direction and 44 Mbps burst peer, 47031/147031 | 12.744 Mbps | 11.340 Mbps |
+| 1% in each direction and 44 Mbps burst peer, 47077/147077 | 13.351 Mbps | 14.404 Mbps |
+| 1% in each direction, no peer, 47031/147031 | 17.640 Mbps | 24.826 Mbps |
+| 1% in each direction, no peer, 47077/147077 | 26.174 Mbps | 29.726 Mbps |
+
+Moving one armed RTO used the native timeout path rather
+than sending a free retry. That path writes off the
+outstanding flight and requeues it, not just the missing
+prefix. It bought higher loss-only ordered rates at a
+large retry cost. Under actual overflow it increased FIFO
+drops in both seeds and reduced competing peer delivery.
+Do not promote whole-flight timeout retiming. Keep this
+model-only control separate from a sender-visible,
+selective repair candidate. A fixed capacity oracle or a
+retimed timer is not an achievable tunnel rate.
+
+Worker race-log SHA-256
+`1acb352565501c73d6422e9ce8a8dbea84255e2e0037b051b972718857211ade`.
+Independent log SHA-256
+`00d6d3b64a1c3cf8e9f3714e5206a804c18202017e5de93bc1cfae489903d833`.
+Exact matched rows SHA-256
+`7e607ef156a064f66eb6c241c84ac3c465ebc6d147aebb7f38417aeca18915ad`.
+
 ### Native AWG activates the settled-loss candidate in both live directions
 
 The locked `t25f` pair used sealed overlay `3e42d46` over exact
