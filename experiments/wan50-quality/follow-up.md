@@ -3860,6 +3860,17 @@ Socket telemetry SHA-256
 Raw summary SHA-256
 `1c430a4829d399fc18b27120de1924a635a9a70c0d1712f837289852aa0f91c9`.
 
+The standalone reducer in `cb2298b` reconstructs this
+byte-interval witness from the immutable capture. Independent
+review passed the 12 interval/join tests and reproduced the
+private witness JSON and interval JSONL byte for byte.
+Their SHA-256 values are
+`805ffc95ff6b9717f069c4b6eea00ad6f88f6295ff31d8b8d947484c5f620d1a`
+and `5fad32f5d18d00a76164e30c2492f91ee8b1e0d1ee8457792e14305d3424cb3d`.
+The carrier join contract is tested offline only. No
+live matched carrier events yet separate enqueue, socket
+write and receiver release.
+
 #### Outstanding bytes persist through the active sender window
 
 The six bracketing clock markers share a monotonic time namespace.
