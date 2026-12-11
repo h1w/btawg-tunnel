@@ -2,6 +2,8 @@ import csv
 from io import StringIO
 import json
 from pathlib import Path
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 
@@ -319,3 +321,31 @@ class MatrixQualificationTests(unittest.TestCase):
             path.with_name("matrix-config.json").write_text(json.dumps(config))
             with self.assertRaisesRegex(ValueError, "fixture digest"):
                 gate.read_summary(path, require_pressure=True)
+
+    def test_pressure_cli_reports_full_population_p95_without_changing_legacy_columns(self):
+        summary = Path(__file__).parent / "testdata" / "t252-pressure" / "legacy" / "summary.tsv"
+        script = Path(__file__).with_name("matrix_qualify.py")
+
+        def invoke(*args):
+            completed = subprocess.run([sys.executable, str(script), *args, str(summary)],
+                                       capture_output=True, text=True, check=False)
+            data_lines = [line for line in completed.stdout.splitlines() if not line.startswith("#")]
+            rows = list(csv.DictReader(StringIO("\n".join(data_lines)), delimiter="\t"))
+            return completed, data_lines[0].split("\t"), rows
+
+        strict, strict_header, strict_rows = invoke("--require-pressure")
+        self.assertEqual(strict.returncode, 1)
+        self.assertEqual(tuple(strict_header), gate.PRESSURE_COLUMNS)
+        self.assertNotIn("ping_p95_ms", strict_header)
+        down = next(row for row in strict_rows if row["direction"] == "down")
+        up = next(row for row in strict_rows if row["direction"] == "up")
+        self.assertEqual(down["ping_40_population_p95_ms"], "207.500266")
+        self.assertEqual(up["ping_40_population_p95_ms"], "")
+        self.assertIn("timeout-censored", up["reason"])
+
+        legacy, legacy_header, legacy_rows = invoke()
+        self.assertEqual(legacy.returncode, 1)
+        self.assertEqual(tuple(legacy_header), gate.COLUMNS)
+        self.assertNotIn("ping_40_population_p95_ms", legacy_header)
+        legacy_up = next(row for row in legacy_rows if row["direction"] == "up")
+        self.assertEqual(legacy_up["ping_p95_ms"], "206.871964")

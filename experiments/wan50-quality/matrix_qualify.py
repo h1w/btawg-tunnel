@@ -34,6 +34,8 @@ PRESSURE_MIN_PING_REPLIES = 38
 PRESSURE_FRAME_BITS = 1514 * 8
 COLUMNS = ("mode", "c2h_seed", "h2c_seed", "direction", "status", "mbps", "ping_p95_ms",
            "ping_sent", "ping_received", "ping_missed_pct", "verdict", "reason")
+PRESSURE_COLUMNS = tuple("ping_40_population_p95_ms" if column == "ping_p95_ms" else column
+                         for column in COLUMNS)
 REQUIRED = set(COLUMNS[:-2]) | {"profile", "revision", "phase", "bytes", "sha256", "seconds", "ingress", "send_window_s"}
 
 
@@ -305,7 +307,15 @@ def assess(rows, require_pressure=False):
     pressure_senders, pressure_profiles = set(), set()
 
     def report(row, reasons):
-        results.append(dict(row, verdict="FAIL" if reasons else "PASS", reason="; ".join(reasons)))
+        result = dict(row, verdict="FAIL" if reasons else "PASS", reason="; ".join(reasons))
+        if require_pressure:
+            try:
+                received_probes = int(result.get("ping_received") or 0)
+            except (TypeError, ValueError):
+                received_probes = 0
+            if received_probes < PRESSURE_MIN_PING_REPLIES:
+                result["ping_40_population_p95_ms"] = ""
+        results.append(result)
 
     for row in rows:
         if row["profile"] != "both":
@@ -394,7 +404,8 @@ def main():
             require_pressure=args.require_pressure)
     except (OSError, ValueError) as err:
         parser.error(str(err))
-    writer = csv.DictWriter(sys.stdout, COLUMNS, dialect="excel-tab", extrasaction="ignore", lineterminator="\n")
+    columns = PRESSURE_COLUMNS if args.require_pressure else COLUMNS
+    writer = csv.DictWriter(sys.stdout, columns, dialect="excel-tab", extrasaction="ignore", lineterminator="\n")
     writer.writeheader()
     writer.writerows(results)
     for problem in problems:

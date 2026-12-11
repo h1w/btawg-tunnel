@@ -145,8 +145,11 @@ still uses the verified application receipt and must reach 50 Mbps.
 Pressure p95 uses the runner's full-40 population field, not reply-only p95.
 It requires 40 scheduled probes and at least 38 replies; with 38–40 replies
 the runner's rank-38 p95 must be at most 220 ms. Fewer replies are marked
-timeout-censored and fail. The checked-in `testdata/t252-pressure` files are
-byte-for-byte copies of the two t252 raw summaries, configs and provenance.
+timeout-censored and fail. Pressure-mode output labels this value
+`ping_40_population_p95_ms` and leaves it blank for a censored row; the
+default output retains `ping_p95_ms`. The checked-in `testdata/t252-pressure`
+files are byte-for-byte copies of the two t252 raw summaries, configs and
+provenance.
 Their relative artifact labels and provenance bytes are preserved; the copied
 files contain no machine-local absolute paths, and no raw logs are included.
 Both emitters pass the pressure-witness checks but remain negative controls:
