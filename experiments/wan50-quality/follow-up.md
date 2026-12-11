@@ -3942,5 +3942,13 @@ The next offline control will separate a failing flight
 controller from an ordered-delivery limit at useful BDP
 without treating fixed flight as a deployable policy.
 
-Worker race log SHA-256, independent replay pending
+Independent race replay `t257` of archive `1d85179` verified
+both source/result manifests and reproduced all nine selected
+control, A/B and rate-transition rows exactly.
+
+Worker race log SHA-256
 `b821d1c7c33cd09601111634ce3e3dd4f6b6ff1f9fa81c08bf865dc98ff2c3a4`.
+Independent log SHA-256
+`77945a061c7c33f9d9c8697dd2cb188d7f0916e819072faad1131a5aaece7711`.
+Matched rows SHA-256
+`783de035d3a7d86802d6febd8d2c72c6127dc15a6ff7722e5c970a5373d63a34`.
