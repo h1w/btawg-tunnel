@@ -157,6 +157,70 @@ func TestCodedRecoverTwoMissingLarge(t *testing.T) {
 	}
 }
 
+// A short contiguous WAN erasure is the relevant recovery unit for the
+// pressure profile. Exercise an interior burst, then deliver the originals
+// late to verify recovery neither loses ordering nor duplicates delivery.
+func TestCodedRecoverAdjacentClusterAndLateOriginals(t *testing.T) {
+	pkts := make([][]byte, codedGroupSize)
+	for i := range pkts {
+		pkts[i] = makeTestPacket(byte(i*23), 300+i*11)
+	}
+	repairs := collectGroup(t, pkts)
+	rx := &codedRX{}
+	var got [][]byte
+	deliver := func(p []byte) { got = append(got, slices.Clone(p)) }
+
+	// Drop adjacent originals 3 and 4, as from a short clustered loss.
+	feedOriginals(rx, pkts, map[int]bool{3: true, 4: true}, deliver)
+	feedRepair(rx, repairs, nil, false, deliver)
+	if len(got) != 2 || !bytes.Equal(got[0], pkts[3]) || !bytes.Equal(got[1], pkts[4]) {
+		t.Fatalf("adjacent burst recovery = %d packets, want originals 3 and 4 in order", len(got))
+	}
+
+	// Late originals for a repaired burst are suppressed at the decoder.
+	rx.original(pkts[3], deliver)
+	rx.original(pkts[4], deliver)
+	if len(got) != 2 {
+		t.Fatalf("late burst originals caused duplicate delivery: %d packets", len(got))
+	}
+}
+
+func TestCodedThreePacketClusterWaitsForLateOriginal(t *testing.T) {
+	pkts := make([][]byte, codedGroupSize)
+	for i := range pkts {
+		pkts[i] = makeTestPacket(byte(i*29), 280+i*13)
+	}
+	repairs := collectGroup(t, pkts)
+	rx := &codedRX{}
+	var got [][]byte
+	deliver := func(p []byte) { got = append(got, slices.Clone(p)) }
+
+	// Three adjacent erasures exceed the two-row decoder. It must not invent
+	// data, and the originals that eventually arrive must remain deliverable.
+	feedOriginals(rx, pkts, map[int]bool{2: true, 3: true, 4: true}, deliver)
+	feedRepair(rx, repairs, nil, false, deliver)
+	if len(got) != 0 {
+		t.Fatalf("three-erasure burst produced %d speculative deliveries", len(got))
+	}
+	// The first late original reduces the unresolved set to two. The caller
+	// delivers packet 2, then the decoder repairs 3 and 4 in order.
+	rx.original(pkts[2], deliver)
+	if len(got) != 2 || !bytes.Equal(got[0], pkts[3]) || !bytes.Equal(got[1], pkts[4]) {
+		t.Fatalf("late-original recovery = %d packets, want originals 3 and 4 in order", len(got))
+	}
+	for _, i := range []int{3, 4} {
+		rx.original(pkts[i], deliver)
+	}
+	if len(got) != 2 {
+		t.Fatalf("late originals triggered duplicate repair: %d packets", len(got))
+	}
+	for _, i := range []int{2, 3, 4} {
+		if !bytes.Equal(rx.cache.find(packetID(pkts[i])), pkts[i]) {
+			t.Fatalf("late original %d was not retained", i)
+		}
+	}
+}
+
 func TestCodedRecoverOneMissingPartialRowLarge(t *testing.T) {
 	pkts := make([][]byte, codedGroupSize)
 	for i := range pkts {
