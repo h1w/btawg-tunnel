@@ -1439,3 +1439,22 @@ schedule is not the next live candidate. This is not a new WAN run
 or a general limit for TLS Ext/TCP.
 
 Raw `result-v1.json` SHA-256 `faba631b5c5edfce3bf66374f7153b54e930e096e42dad452befb143528384ca`.
+
+## Linux can establish two TCP subflows on the same lab link
+
+A connectivity-only rootless check used two private network
+namespaces, one unshaped veth pair and TEST-NET addresses. A plain
+TCP dial to the MPTCP-capable listener exchanged test bytes but did
+not expose MPTCP connection info on either endpoint. With both
+endpoints using the MPTCP socket, an additional client address on
+the same veth and completed application handshake, both endpoints
+reported MPTCP flags 2 (remote key, no fallback), one extra
+subflow and two total subflows.
+
+This proves establishment without a second physical path, not
+parallel bulk service, ordered delivery latency or goodput under
+loss. A production-carrier comparison must keep all subflows on the
+same impaired interface in each direction and verify actual bytes
+on both subflows, unchanged framing and real SOCKS/TUN receipts.
+No route, sysctl or application setting changed outside the test
+namespaces. No WAN qualification follows from the preflight.
