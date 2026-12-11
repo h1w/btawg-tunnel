@@ -1903,3 +1903,54 @@ Fixture SHA-256 `c855c7375a5112b149acdb7750a81bcaa91875dbd56f87846d89ebfbe456427
 Raw 0% / 1% phase logs respectively
 `ae1d0c7ad0b3034fafa4a51b92311964312d1d6262a8ba1f2fba54073be74fa0` and
 `bc63cf9c2c81e60e43506a1b59d27a92ac026c2ba02122fff0da5bf0b594d901`.
+
+### Hub outer write-readiness screen on exclusive TLS Req bytes
+
+`2d24bd6` ran both arms from one sealed binary, serially at 200 ms RTT
+with 0% and 1% loss (`t1xm`, `t1xn`). On the authenticated accepted
+hub outer TCP socket only, control set unlimited and treatment
+set `TCP_NOTSENT_LOWAT=131072`. Both actual endpoints retained BBR,
+8 MiB effective send/receive buffers, mirrored TCP tuples and stable
+socket cookies. The app, Req policy, 40 same-stream ordered echoes,
+eight-second work gate and calibrated private packet accounting
+were unchanged. All four arms verified SHA, all in-window sends and
+replies, both owner drains and both netem drains. No measured zero-loss
+qdisc dropped data. Test exit zero means these validity checks passed,
+not that the requested throughput and p95 targets passed.
+
+| Loss | Hub LOWAT | In-window Mbps | Cold Mbps | Shared-stream app p95 | Hub notsent p95 0–2 s / after 2 s |
+|---|---|---:|---:|---:|---:|
+| 0% | Unlimited | 70.533 | 55.407 | 833.690 ms | 4,721,928 / 101 B |
+| 0% | 128 KiB | 69.681 | 54.416 | 669.904 ms | 130,320 / 101 B |
+| 1% | Unlimited | 39.338 | 30.994 | 1,582.304 ms | 4,824,736 / 3,056,263 B |
+| 1% | 128 KiB | 37.011 | 27.593 | 1,381.583 ms | 130,676 / 132,060 B |
+
+Both endpoints got all 80 scheduled option/queue samples per arm.
+Without loss, only startup pressure was exercised: 11 of the first
+20 control samples exceeded 128 KiB, versus none of 60 later samples.
+With loss, 50 of 60 later control samples exceeded 128 KiB. Treatment
+reduced the later outer notsent p95 about 23 times. Its sampled max of
+132,096 B is not an option failure; LOWAT controls socket write
+readiness and is not a hard backlog cap. In this one-seed screen the
+same-stream p95 improved by 201 ms with loss, but active throughput
+fell by 2.327 Mbps and cold throughput by 3.401 Mbps. Do not advance
+as a default or claim the remaining delay came from this queue.
+These are downlink-only application measurements, not ICMP and not
+qualification. No production transport changed.
+
+Sealed fixture SHA-256 `0c64fc0a5ce8ff1b1df555df0d169d3b8b3dff0feeb9a1a44db67baa3af6f220`.
+Raw 0% / 1% logs respectively
+`77c0ea8e82f873bd997eda71bea08156f47c9bbdabbbcfbcd9ba826495eebc37` and
+`1a16a00572643baecca66bf038ab40e019ca97fe49b5145a9226ff5232bd93ce`.
+
+The next throughput hypothesis is narrower than coalescing TLS records.
+Stock `iptunnel.Stream.Write` splits the opaque TLS bytes at the global
+2,046 B chunk, while the fixed compact Req transport carries 1,534 B
+of useful stream bytes per piece. A full 2,046 B chunk then requires a
+partially filled second piece. For an illustrative 16,406 B write,
+stock arithmetic uses 17 pieces (26,333 outer Piece bytes excluding
+reverse credits), versus 11 pieces (17,039 bytes) with aligned chunks.
+This is a fixed-mode calculation only. Check actual negotiated sizing,
+wire-size counts and SHA on the same loaded private path before
+ascribing a throughput gain, and keep the existing frame formats and
+AWG datagram boundaries unchanged. The varied-size path is not covered.
