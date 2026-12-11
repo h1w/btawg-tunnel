@@ -2394,3 +2394,48 @@ flow below target. Do not copy the historical scores into the matrix.
 Matrix SHA-256 `2b179fdc2468fb19fc342454a66e7623a64d0ec56314ddb861085789ce43d560`.
 Reproduced standalone scores SHA-256
 `db3fa4d14675bdce5f4aef7be8c2525a1407b034ca9bbe980f20ac4728285842`.
+
+### Five-minute AWG Ext/TCP upload sustains 75 Mbps but inner RTT remains high
+
+`t202` / `socks-tun-soak-bxfqolx0` rebuilt the exact production
+`de769cf082b5be5c19f4d1a0c6c404a75205870f` binary with the existing
+`322f5fb` private soak runner. One SOCKS5 upload used the existing
+opt-in AWG Ext/TCP WAN profile, 100 ms / 1% in each direction pre-
+attach, seeds 47031/147031, no competing flow, 301 seconds active
+and a planned 10-second same-stream idle. This is a long, already
+attached upload, not an eight-second cold matrix case.
+
+The origin verified 2,926,182,400 bytes and SHA. End-to-end goodput
+including idle was **74.864 Mbps** over 312.692 s. All 55 complete
+active or resumed sample windows made progress and delivered above
+50 Mbps (56.137–91.627, median 79.414); phase transitions and the
+planned idle are not counted. A deliberate outer carrier reset
+after stream EOF produced new socket identities on both endpoints
+in 3.529 s. Both daemons stayed up and the two post-reset SOCKS
+probes verified. This is not hitless recovery of an active upload
+and does not prove a long-lived production interruption is fixed.
+
+From the socket trace, use the time span covered by `inner-stream`
+and only snapshots whose `bytes_acked` advanced over the preceding
+snapshot on the same socket. Nearest-rank p95 of sampled smoothed
+RTT was **201.185 ms** on the outer client TCP (912 samples) and
+**884.413 ms** on the app's inner TCP (913 samples; max 2,374.950 ms).
+Median inner send queue was 6,463,488 B. Send queue includes
+unacknowledged bytes and cannot be equated to an overflow or an
+unsent FIFO. These socket samples show a large delay difference
+despite sustained verified goodput, not an application ping p95
+or causal assignment to one queue. The pre-transfer WAN ping
+averaged 200.130 ms; no in-transfer ICMP p95 was collected.
+
+Hub engine reported zero drops. Both qdiscs drained and ended
+with `delayed == packets` and `dropped == drops`; realized loss was
+1.0058%/1.0307% c2h/h2c. There was no deliberate queue-pressure
+phase or download. No current gate or production default changed.
+
+Fixture SHA-256 `fc98f568bab570afaaf4cdf71aa4bb765873cadb2513c07ef5fc11073f61eeaf`.
+Result, progress, socket, lifecycle and qdisc SHA-256 respectively
+`2e2e9ac5e7b7c9682f45e78a9620d0aaee8c14d4627ebe2c563e898d73a92763`,
+`99d62c8c8d78d15844b96b875d3e660f37ace85c7618483842a621b1ad58a5a5`,
+`af9fb4d9112661e4b84a23f098ca66c424d2018055e8676b1863e1b0712976cb`,
+`f72000ae7028ea40cca08ff14309da38801995635b25d82a1ebd2bc770d64ac5`,
+`0d86ce31c03a28f2a2c7ef6478ae2887d2c5a46df53e2440d14f226e848770e6`.
