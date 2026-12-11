@@ -631,3 +631,35 @@ join it to a particular delayed probe. No production option changed.
 Manifest SHA-256 `464d4a948a48864e1ab09b658500d02075f99ebae969fd96a1b817bd720bc1bd`.
 Raw `summary.tsv` SHA-256 `107a0fdbf564692de65ed1055a309201f51d77606a730a37f14f18548af8e9b5`.
 Raw `tls-relay-pair.json` SHA-256 `dd9433f716d6983fac535c2485dc01f80113765f45034d2329cff8f5e7308588`.
+
+## Req/TCP caps the inner unsent queue but leaves the cold latency tail
+
+The private `2a272db` fixture used an unchanged 70 Mbps BBR pacing
+ceiling in both arms. Only the authenticated inner hub-to-client socket
+gained 128 KiB `TCP_NOTSENT_LOWAT` in the treatment. Its 8 MiB effective
+send buffer remained fixed. The same-binary pair was a cold eight-second
+AWG Req/TCP SOCKS download at 200 ms RTT without injected loss, seeds
+47031/147031. The accepted option readbacks were 4,294,967,295 and
+131,072 B, respectively. Both arms verified SHA, answered 40/40 pings
+and drained netem with zero netem, endpoint qdisc or hub engine drops.
+
+| Arm | SHA-verified Mbps | Loaded ping p95 / max (ms) | Relay sender unsent p95 | Origin sender unsent p95 |
+|---|---:|---:|---:|---:|
+| 70 Mbps ceiling only | 57.050 | 246 / 325 | 6,264,328 B | 1,996,488 B |
+| Same ceiling and inner low-water limit | 55.960 | 248 / 297 | 187,884 B | 2,871,064 B |
+
+In the sampled +2–7 s window, relay ACK progress remained close to the
+cap (68.923 / 68.861 Mbps). The relay's unsent backlog shrank, but the
+origin's grew by 874,576 B. Loaded p95 did not improve. All 8 control
+and 11 treatment replies above 220 ms occurred in probe sequences 1–15.
+The maxima for sequences 16–40 were 206 and 216 ms. This localizes an
+arrival-time pattern without locating a particular queue or loss.
+The initial readiness RTT also differed (496 vs 352 ms). Keep the
+cold gate unchanged and trace the first three seconds rather than
+tuning another steady-state cap. This pair fails the latency gate even
+without loss. No production option changed.
+
+Fixture binary SHA-256 `863d20065b1494760b35843b74672489dc7359be660f4f8acced68fade1049ce`.
+Manifest SHA-256 `c6e5507ead2bd54f10c6f075c5183705af5d6e27d1c7d0297cbf2592c567d208`.
+Raw `summary.tsv` SHA-256 `7c6661a8b15e28cd77e62b07e8620d06cb24838cc9cdbbf8334c892b3e48aae1`.
+Raw `req-relay-lowat-pair.json` SHA-256 `6ba97c818486ff9a0c8ebfed7bf7e5e85371ce55a51b727416a924fd4a9b8e41`.
