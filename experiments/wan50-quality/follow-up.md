@@ -3810,3 +3810,47 @@ Raw summary SHA-256
 `c6eea7802df2c7298d146ce74c09aa0f6dba50120b0b90d7dae57bb5351dc539`.
 Raw trace JSON SHA-256
 `55b086f941cf6d485915671249320f1eccd9c80cd9afca514770e58363415aa0`.
+
+### Uplink delay is between the TUNs, not the hub-to-origin leg
+
+The corrected sealed observer `1e1c193` captured the same
+TCP SYN at all three boundaries in `t255`, with zero kernel
+capture drops and 2,515/2,516 cumulative ACK joins.
+The stock run's pressure was verified (43.376 Mbps,
+8,628 in-window FIFO drops, 337 of 29,062 pressure frames
+missed). It still rejected the overall trace: the intentionally
+exact segment gate joined only 2,544 of 4,823 data ranges.
+Leave that gate unchanged and do not treat this as a matrix
+score.
+
+An independent read-only interval intersection explains why
+the segment gate failed. Each boundary individually covers
+the same continuous, disjoint forward TCP byte range
+`[0, 33468802)`. Client TUN saw 3,324 data ranges, hub TUN
+and origin saw 4,043 each. Intersecting the half-open ranges
+joins every captured byte with no overlapping or reversed
+ranges. The 46-byte difference from the application receipt
+is transfer framing, not credited as useful goodput.
+
+| Forward boundary span | Byte-weighted median | Byte-weighted p95 |
+|---|---:|---:|
+| Client TUN → hub TUN | 893.481 ms | 1,702.713 ms |
+| Hub TUN → origin | 0.006635 ms | 0.045886 ms |
+
+These are full captured-transfer boundary timestamps, not
+loaded ping p95 or physical one-way transmit time. In 16
+in-window samples, client outer BBR's smoothed RTT was
+201.462 ms median, 209.698 ms max; its unsent bytes were
+179,812 median, 1,684,476 max. Client inner Reno held
+6,133,000 unsent bytes median, 8,141,640 max. These
+concurrent observations rule out the short hub-to-origin
+leg as the dominant delay for those byte ranges. They do
+not identify how much of the TUN-to-TUN span was local
+admission, outer retransmission or ordered delivery.
+
+Segment-joins JSONL SHA-256
+`0a881ffbcdb59d5957ec8bd35c405f0a10ab8ed68886db83a507192019667864`.
+Socket telemetry SHA-256
+`be57bb5261f3411b5e7d9e860fe127acf213ad0bc59555300e6683085a8db7f3`.
+Raw summary SHA-256
+`1c430a4829d399fc18b27120de1924a635a9a70c0d1712f837289852aa0f91c9`.
