@@ -1,6 +1,12 @@
 # WAN quality evidence and offline qualification
 
-**Not qualified.** The exact `de769cf082b5be5c19f4d1a0c6c404a75205870f`
+**Full matrix not qualified.** The [latest native AWG reference cohort](native-stock-repeat-8s.tsv)
+passed all three matched seed pairs at 62.469–64.806 Mbps down,
+64.350–67.503 Mbps up and 201–203 ms loaded p95. This is a separate
+cohort. Earlier native tail failures remain in the record. None of the
+eight SOCKS modes has passed the full directional gate.
+
+The exact `de769cf082b5be5c19f4d1a0c6c404a75205870f`
 run used a single real transfer per trial, Linux TUN and an isolated NAT
 origin, with 100 ms delay and 1% loss independently in each direction for
 the combined profile. Impairment was installed before attach. Native AWG
@@ -37,6 +43,7 @@ carrier delivery. ICMP coverage was 37 of 40, with no WAN capture drops.
 - [Same-flow uTP loss-transition diagnostic](utp-continuous-flight.md)
 - [First Req/TCP accepted-socket LOWAT attempt](req-tcp-lowat-first-attempt.md)
 - [TLS Ext/TCP bounded-write comparison](tls-ext-tcp-bounded-write.md)
+- [Follow-up diagnostics and native repeat cohort](follow-up.md)
 - [Structured findings and exact source references](findings.json)
 
 ## Offline gate

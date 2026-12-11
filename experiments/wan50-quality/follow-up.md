@@ -149,3 +149,53 @@ boundary before tuning scheduling again. If both arrive and release at
 target, the existing ordered wire remains viable for that epoch, not
 validated for cold start or coexistence. Do not implement independent
 release or change the wire in this test.
+
+## AWG Ext/TCP recovery stopped before encoding
+
+Launcher `18365a0` used the pinned `9a8f4e1` trace fixture and the same
+helper binary, with the original attach and arm guards. One cold real
+SOCKS download pair used 200 ms RTT, 1% loss per direction, seeds
+47031/147031 and the eight-second send window. Both receipts verified
+and netem drained. Stock measured 4.990 Mbps / 544 ms loaded p95 /
+690 ms max. Parity requested and armed measured 4.067 Mbps / 533 ms p95 /
+763 ms max. Both answered 40/40 probes.
+
+From the first to last fully bracketed live hub sample, the eligible
+counter advanced 4,579 (36 stock samples) and 3,880 (38 parity samples).
+The `no_grant` counter advanced by exactly the same amounts. `no_lease`,
+adaptive and proactive input, codewords, tag claims, and sibling
+admissions did not advance where present. The client saw no accepted
+coded piece or reconstruction in its bracketed coverage. This identifies
+the observed stop before the encoder. It does not show how an exercised
+repair would perform or prove zero events outside the brackets.
+
+Raw `activation-cold-47031-18365a0/pair-results.json` SHA-256
+`22d89d4a83c266a5b1c683d3a9995900e318aa6821cb0f50f2a6854cf2a2bda7`.
+Fixture SHA-256 `24c3f64e082f1ce129a946836d7df0d79109c0ad6a6da4636cd89a3f2f3e009d`.
+No production policy change.
+
+## Req/TCP one-range forwarding positive observation
+
+`f0879cb` ran one stock-fixture real SOCKS download pair at 200 ms RTT
+with one deliberately withheld 1,448-byte outer TCP range and **no
+random loss**. The private test forwarder used the same qdisc in both
+arms. Initially `fca6ec5` stopped before attach on automatically created
+loopback routes and generated no measured result. The narrow fix allowed
+only kernel loopback routes and passed the isolated preflight.
+
+Normal sender repair → same-qdisc early replay measured 6.702 → 19.218
+verified Mbps and 292 → 237 ms loaded p95 (362 → 293 ms max) with 40/40
+probes in both arms. Both drained and retained the stock origin policy.
+Control captured ordinary retransmission and a 217.213 ms receiver gap.
+Treatment logged one matching replay, received 22.180 ms after later data
+and 99.999 ms after the replay send. Complete hub WAN capture shows only
+the withheld original overlapping that range before this receipt. An
+observed advancing client ACK covered 5,792 bytes past the withheld start
+and also appears at the hub. These are positive observations only. The
+treatment client WAN observer dropped 79 records, so the complete paired
+attribution remains unjoinable. No outer-to-inner byte mapping or score
+at 1% loss is inferred. The forwarder lost no other frames. This is a
+scripted mechanism control, not a deployable treatment.
+
+Raw `req-one-range-awg-47031-lofix/req-one-range-pair.json` SHA-256
+`91d05dfe0e1ece12cd8688453a821fcadf9290b4887306e09784c4201a0b4051`.
