@@ -1738,3 +1738,33 @@ for the full combined matrix, native stock uploads and native stock
 downloads is `180408bc16ae619515282887da491f7b88ec359a83b3916acac5f257ba3f0b5e`,
 `6f25528172043d57caaf2915364bc2fc5672a8d46ba1623edff55651fb9ab358`, and
 `21609cde463c65dec972e5d35cd21abfe21fb38643fd93d47bb81e6dabf45970`.
+
+### TLS Req/TCP file pair with calibrated packet accounting
+
+The `ada6baa` fixture and `t1wz` run repeated the matched private
+file comparison with the reviewed close owner and the direct-veth
+segmentation limits established above. Both arms used the same
+binary, one real SOCKS connection, the same pinned Req/TCP/TLS
+session policy, and pre-attach 100 ms / 1% in each direction with
+seeds 47031/147031. Both verified the fixed 16 MiB download and
+256 KiB upload by SHA and EOF. B independently verified symmetric TLS
+drain and did not poll raw outq before retiring the owned session.
+
+| Lab payload path | SOCKS CONNECT | First byte from start | Download body Mbps | Download cold Mbps |
+|---|---:|---:|---:|---:|
+| A, real TUN and inner TCP relay | 2.599 s | 4.442 s | 1.937 | 1.821 |
+| B, exclusive direct byte relay | 2.183 s | 2.884 s | 34.987 | 19.972 |
+
+All four netem qdiscs returned zero backlog and had equality for
+sent/delayed and drops/dropped. Actual incidence c2h/h2c was
+0.964%/1.139% in A and 1.187%/1.157% in B. Inner TUN bytes and one
+accepted inner connection were attested in A and absent in B. The
+first-byte timers include the fixed upload and intentional lab
+100 ms read hold; they do not measure carrier setup alone. This is
+one seed, fixed-size A/B and not a production or qualification run.
+It confirms that B's effect survives the calibrated packet condition,
+but the verified cold goodput is under 20 Mbps and no loaded p95 or
+independent directional eight-second transfer has been recorded.
+
+Raw `owner-shaped-calibrated-pair.log` SHA-256
+`4146e199a758a3c19921a849722847d795cdcdd062aada68c2dc237c6ab9a7f3`.
