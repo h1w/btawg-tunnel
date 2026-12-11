@@ -754,3 +754,31 @@ does not validate the incomplete trace, and neither qualifies a mode.
 Manifest SHA-256 `0d17c5e7389514305d21f7ae39050582e5987e5e977db6e13d6fc90ab0888e1e`.
 Raw `summary.tsv` SHA-256 `10e4b66bd92eec609662bc1d4d47a2fe07043c916261f0d67a45c62c0e958124`.
 Raw `req-relay-cold-trace.json` SHA-256 `d13c9fdaf5f8fff01f22579203043c4bcc75c26439e7be4b3845da7f9d119c53`.
+
+## Ext/TCP pressure ledger attributes all 889 hub drops to multisegment reads
+
+The stock-only `3ddad9c` observer kept the original GSO/TUN path,
+256-entry FIFO, 16-packet read cap and wire behavior. One cold AWG
+Ext/TCP SOCKS download at 200 ms RTT without injected loss verified
+60,165,784 B at 56.100 Mbps. Loaded p95/max were 230/271 ms, with 40/40
+replies, 200.810 ms ready RTT and a drained link.
+
+In active complete bins the observer counted 47,441 eligible offers,
+46,552 admissions and 889 full-queue drops (1.874%). All 889 occurred
+across 95 multisegment pressure batches, with peak depth 256 and up to
+35 segments in an observed pressure batch. Lifetime totals reconcile
+at 50,030 offers, 49,141 taken, 889 full and no unavailable, retired,
+injected or read-rejected packets. The 114 sampled ready-control events
+left no ready control queued. This last result is not a guarantee of
+control headroom if the reader takes more than 16 originals.
+
+The queue dropped real packets despite zero configured WAN loss. A
+candidate should smooth the burst before admission and measure whether
+it reduces loss per eligible offer without moving drops or delay to
+another queue. The counts do not distinguish a sub-millisecond sender
+pacing stall from another service limit or explain a particular late
+probe. This was an observer-only download, not a qualification run.
+
+Fixture binary SHA-256 `5ce579a51a11434aa453960e682c86ebf01a1c357a08d4e4fc8435d1c3264fcc`.
+Raw `summary.tsv` SHA-256 `e03e227b18025519d5307d59b34fe19d3d265ba159163b0cc6a162b47b35da58`.
+Raw `pressure-readback.json` SHA-256 `8d1eefb36b7550083e83a2fbb242e8a0f09ae30f9f50da114fa8c0e7ea236469`.
