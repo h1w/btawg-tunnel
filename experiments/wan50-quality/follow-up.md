@@ -3413,6 +3413,21 @@ packet-path change using these incomplete joins.
 Raw trace summary SHA-256
 `b89ce8face1527baeaae3de6bf51a6c00d16f54f3294b6c2c67c6f38828be5df`.
 
+The 29 complete ICMP sequences still contain positive
+per-packet evidence. For 27 of them, including all five
+slowest observed, the longest observed interval was from
+client TUN to hub TUN. Sequence 25 spent 1,647.947 ms on
+that forward interval, 127.502 ms on the reverse tunnel
+interval and 0.037 ms in the local origin legs plus
+turnaround. The forward interval includes local admission,
+outer carriage, and receiver delivery. It is not possible
+to split those stages with the failed inner TCP joins,
+and selective capture coverage precludes extrapolating
+to all 40 probes. This evidence prioritizes a smaller
+uplink trace with verified flow identity and no capture loss.
+Raw joined-probe log SHA-256
+`53c6e0af0d03eebd1d15725eb5593f04d7cd418baf60ef338be5b77764d8a7fa`.
+
 ### Independent stock replays establish the next loss-recovery controls
 
 The immutable `b081ef3` archive was replayed independently
