@@ -3318,3 +3318,65 @@ not prove that all lines share a single loss mechanism.
 
 Raw summary SHA-256
 `4040a9f8360e6447a722ca5a31f121a0f1fbd43e1463a3a671160b3b54839505`.
+
+### Reject TLS Req/TCP's fixed release threshold
+
+The `t246` private shaped A/B used sealed `b7d251a`.
+Both direct TLS byte-relay arms after SOCKS used the same
+3,145,728 B effective origin send buffer and passed SHA,
+EOF, unchanged absolute queue guards, and netem drains.
+The profile was 200 ms RTT and 1% in each direction without
+the deliberate 150 Mbps bottleneck or inner TCP/TUN.
+
+| Arm | Active Mbps | Cold Mbps | Application RTT median / p95 |
+|---|---:|---:|---:|
+| Control | 51.167 | 18.268 | 970 / 9,228 ms |
+| Measured release threshold | 18.055 | 13.191 | 1,637 / 2,017 ms |
+
+Both captured 40/40 app echoes. The 985,344 B threshold
+was trained from the delayed control's ACK rate and
+implied an ideal 40.069 Mbps envelope including one chunk.
+The treatment blocked 136 writes for 6.252 s in aggregate.
+The longest tail improved, but typical echo RTT worsened
+and cold goodput fell. The ranked p95 echoes were different
+IDs. Their minimum post-write intervals were 9,119.625 ms
+and 1,545.123 ms respectively. Median post-write delay
+worsened from 693.433 to 1,210.990 ms, despite a lower median
+time inside origin FIFO enqueue (51.065 to 0.247 ms).
+Do not promote the threshold or call the test's successful
+execution a quality pass. Next avoid deriving the whole
+release budget from an already starved control.
+
+Raw log SHA-256 `fb6a1ece772d9f8cac93bb220514a6dae671b8c0415a1d3f669a08a77b226300`.
+
+### Two detailed traces narrow the next diagnostic without qualifying a row
+
+For TLS Ext/TCP `t248`, sealed `da66631`, the download
+relay read/write edge retained 1,144 and 4,540 events in A
+and B with zero trace drops or unfinished relay calls.
+In the eight-second actual sender gate, A spent 38.166 ms in
+origin reads and 7,945.113 ms in writes towards inner TCP,
+completing 4.805 MB of writes. B spent 136.691 ms in origin
+reads and 7,793.063 ms in writes towards Ext, completing
+32.007 MB. A's longest clipped write was 3,648.536 ms
+versus 1,740.940 ms in B. This localizes where the copy loop
+waited, not the kernel or wire reason for a write stall.
+Trace wrappers also change the copy fast path. A lacked a
+valid body receipt. B verified 25.133 Mbps cold with
+2,724.779 ms app p95, but exceeded the historical 100 Mbps
+fixture's competitor ceiling (47.005 Mbps), so the paired
+pressure result remains invalid. Correlate the slow A write
+against inner ACK and TUN progress before changing buffering.
+Raw log SHA-256 `42cb6c313e046f91649e89bb7477d0fc616860ba525775dd8becddf1c6fed8f0`.
+
+For AWG Ext/TCP `t247`, the sealed e83 cross-point upload
+ran both the traffic and capture, but never passed the
+pressure gate (31.905 Mbps competitor offer) or attribution
+gate. The body receipt was 27.093 Mbps, diagnostic only.
+Only 29 of 40 probe sequences joined all boundaries and
+no inner data or cumulative ACK ranges joined. Packet-socket
+drops were recorded on every captured interface. They are
+observer loss, not network loss. Do not select a causal
+packet-path change using these incomplete joins.
+Raw trace summary SHA-256
+`b89ce8face1527baeaae3de6bf51a6c00d16f54f3294b6c2c67c6f38828be5df`.
