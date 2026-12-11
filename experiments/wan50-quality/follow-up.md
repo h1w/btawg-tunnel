@@ -731,3 +731,26 @@ control a separate regime. No traffic was replayed or repaired.
 Observer seal SHA-256 `cad172f6b7c019b9dc29c8ca5e3c1b845e252360c47f8d9106d9797f4541c674`.
 Raw `result.json` SHA-256 `abeec57273879b3fe07de0055111ee3893bfc865453b81f30257b0bd016247c7`.
 Raw `native-identity.json` SHA-256 `02690ab2575c44fcd5a483ad18a842cc6be0414806f02d91e1787fed27049983`.
+
+## Req/TCP cold trace kept the receipt but lost the client TUN tap
+
+The observer used the same `863d2006` cap-only binary as the inner
+LOWAT pair. On one cold AWG Req/TCP SOCKS download at 200 ms RTT with
+no injected loss, the application verified 66,824,720 B at 56.574
+Mbps, with loaded p95/max 233/298 ms, 40/40 replies, zero netem or
+hub engine drops and a drained link. It still missed the latency gate.
+
+The early client TUN bind succeeded, but its `recvmsg` then failed with
+`ENETDOWN` before a packet was captured. Six other captures passed
+their checks and reported zero drops. The readiness echo was observed
+at hub TUN, hub egress and origin in both directions. The hub TUN
+request-to-reply interval was about 0.155 ms out of the measured
+303.097 ms echo. The remaining time cannot be split between the client
+and either WAN direction without the client tap. No full loaded probe
+join was verified. Fix the observer's pre-link-up lifecycle without
+changing attach, traffic or probe timing. The valid application receipt
+does not validate the incomplete trace, and neither qualifies a mode.
+
+Manifest SHA-256 `0d17c5e7389514305d21f7ae39050582e5987e5e977db6e13d6fc90ab0888e1e`.
+Raw `summary.tsv` SHA-256 `10e4b66bd92eec609662bc1d4d47a2fe07043c916261f0d67a45c62c0e958124`.
+Raw `req-relay-cold-trace.json` SHA-256 `d13c9fdaf5f8fff01f22579203043c4bcc75c26439e7be4b3845da7f9d119c53`.
