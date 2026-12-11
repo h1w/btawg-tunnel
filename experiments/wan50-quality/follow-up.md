@@ -3597,7 +3597,9 @@ Raw pair summary SHA-256
 ### Isolated µTP re-entry sustains 57.238 Mbps in the burst-only model
 
 Independent offline race run `t24s` replayed the factorial
-source snapshot on top of `b40faa0`. It keeps the old
+source snapshot on top of `b40faa0`. Both changed Go files
+match the subsequently sealed `9b64e94` byte for byte, and
+the sealed source and result manifests pass. It keeps the old
 oracle-assisted arm only as a historical comparator. The
 four stock and sender-only arms never read receiver bytes
 or simulated FIFO state to change the sender window.
@@ -3632,3 +3634,5 @@ Archived base plus replay patch SHA-256
 `ced96c0b1d42ecc543b55bf540d91e69bbd6de13b2f65c9f78dbfbfa4b611801`.
 Independent log SHA-256
 `8f5c4ec85db19886587966bc681e06ea250bf6c9ae0ac148f24ff0c3be362052`.
+Sealed companion log SHA-256
+`2e4dd8d1e62c4132771c11169a993ad660163d61db8714f76a11770714efbcba`.
