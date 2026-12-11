@@ -2469,3 +2469,39 @@ and ordinary loaded p95. A smaller application write buffer alone
 does not identify the bottleneck, and the sample join does not justify
 hard limits in production. Keep the workload, inner and outer sockets,
 and the distinction between loaded ping and socket sRTT explicit.
+
+### Offline µTP rate-growth recovery improves only the middle of one trace
+
+Sealed `f96e0b786b85361401409bbd60876927bfa0bcad` and independently
+replayed the race-enabled offline suite in `t20x`. Both arms use the
+same actual vendored µTP sender and receiver under a simulated
+72 Mbps shared wire, fixed foreground and peer offer times, cold
+stock growth followed by one isolated native erasure, and the same
+24.340952 s event horizon. Both preserve the native 2 MiB to 1 MiB
+loss cut and drain. The extra growth is test-only and gated on an
+increase in ordered receiver reads, low simulated queue dwell, and
+absence of a native loss signal in the measured interval.
+
+| Metric | Stock | Bounded growth |
+|---|---:|---:|
+| First 600 ms after loss, ordered receiver bytes | 2,497,320 | 2,497,320 |
+| All ordered receiver bytes over the run | 127,474,200 | 133,461,720 |
+| Charged forward wire bytes | 155,573,068 | 161,788,684 |
+| Competing peer bytes, transmitted and received | 23,241,400 | 23,241,400 |
+
+Both delivered 33.298 Mbps in the first 600 ms. Both reached
+50.35–50.40 Mbps in the late 200 ms bins. The 4.70% total useful
+gain, at 4.00% more charged forward bytes, comes from the first
+three intervening windows. This replay recorded no queue drops
+and at most 155 µs forward FIFO dwell. It does not show a gain
+under sustained pressure or random 1% in both directions. The
+queue and burst negatives are unit controls; older independent-
+loss replay values are offered bytes, not receiver goodput for the
+new treatment.
+
+The model sees true FIFO dwell and actual app reads. Stock sender
+feedback does not provide either measurement exactly. Test the
+same bounded rule against native cold and stressed repeated-loss
+cohorts first; do not make a sender or product claim from the
+oracle alone. Independent replay log SHA-256
+`fe1eb5112ff5c17f0ddf65e965a4eddfb3da3c146f10819fd0d1754cb91f7a63`.
