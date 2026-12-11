@@ -1009,3 +1009,25 @@ queueing stages with this combined run or change congestion settings
 based on an unexplained pre-departure interval.
 
 Raw `postflight-v2-selected-extents.json` SHA-256 `09a1aea0bd3eb65b40d51a598272853953cb184159d1c464ea699da326068f18`.
+
+## The µTP proof reuses slots without a second RTT, but the loss cut remains
+
+Socket-free archive `278b31f` ties retirement to the next authenticated
+opening using an exact ACK the receiver issued and the sender accepted.
+It no longer waits for a separate floor echo to reuse credit. Ten clean
+stock ACK waves at simulated 200 ms RTT grew the unseeded native window
+from 1,382 B to 1,935,697 B before an authenticated drained cutover.
+Two successive windows delivered 1,290,240 exact bytes each. A lost
+opening, an unsupported signed anchor and a replay gave no ownership
+or credit. The charged retry exercised actual reuse. A capped old
+anchor failed closed and a fresh authentic STATE restored progress in
+a separate anchor-pressure test. The 512 anchors are sampled at most
+once per 1.25 ms without limiting ordinary ACK processing.
+
+There were 12 controlled original losses in the second window. The
+repair receipt did not count those as clean feedback. Stock congestion
+control cut the window from 2,097,152 B to 1,048,576 B. At 200 ms that
+is only 41.94 Mbps of ideal flight capacity before overhead. The test
+showed a short next block, not sustained target-rate recovery. The
+clean lead-in is not a WAN cold test. Keep the retirement, congestion
+and actual paced wire validation separate before promoting any change.
