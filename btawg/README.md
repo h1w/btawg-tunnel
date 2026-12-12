@@ -819,7 +819,21 @@ the pinned mutual TLS keys authenticate each encrypted connection.
 
 ## HTTPS profile subscriptions
 
-On managed hubs, subscriptions use **automatic Let's Encrypt TLS** by default.
+From v0.15.7, a managed hub can serve subscriptions directly on **TCP 2228**
+even when nginx or another service owns both 80 and 443. Update both the hub
+and the client. Keep the existing link. Check that the client can reach 2228
+directly. The admin panel can display and issue links during ACME outages.
+
+If the hub has no public certificate, the client can retry the same canonical
+IP subscription URL with TLS 1.3 and a private trust pool for that subscription.
+The hub and client independently derive an Ed25519 identity from the random
+subscription token using HKDF-SHA256. Only the client ID is sent in SNI.
+The secret URL is sent after the TLS handshake succeeds. Rotating the link
+changes the identity. No certificates are installed on the operating system.
+This option requires btawg-client. Browsers, curl and older clients still need
+a public certificate.
+
+Managed hubs also request **automatic Let's Encrypt TLS** by default.
 No domain, Certbot, or manually generated PEM files are needed. Leave the PEM
 fields blank. The hub requests a short-lived certificate for its public IPv4
 and renews it in the background without restarting the VPN. Updating an
@@ -836,8 +850,7 @@ existing managed hub enables this default on the next service start.
   server panel and restart the hub if the default outbound IPv4 is wrong
   (for example, behind NAT). The public IP must reach the validation and download listeners.
 - **Profile subscription** shows pending issuance or errors. Issuance and TLS
-  listener failures do not stop the VPN. Reload the import page after the
-  certificate is ready. Renewals keep the same URL and token.
+  listener failures do not stop the VPN. Renewals keep the same URL and token.
 
 ### Backup for unreachable TCP 2228
 

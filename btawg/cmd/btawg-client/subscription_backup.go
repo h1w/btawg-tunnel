@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
@@ -26,6 +27,10 @@ func subscriptionBackup(u *url.URL, err error) (string, string, bool) {
 	if !(errors.As(err, &op) && op.Op == "dial" || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, syscall.ECONNRESET) || errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF)) {
 		return "", "", false
 	}
+	return subscriptionCredentials(u)
+}
+
+func subscriptionCredentials(u *url.URL) (string, string, bool) {
 	token, ok := strings.CutPrefix(u.Path, "/sub/")
 	if !ok || u.Port() != "2228" || u.RawQuery != "" || u.RawPath != "" {
 		return "", "", false
@@ -51,6 +56,13 @@ func backupTransport(host, id, token string, dial func(context.Context, string, 
 		defer cancel()
 		addr := net.JoinHostPort(host, "443")
 		conn, err := dial(ctx, network, addr)
+		if err != nil && remoteTLSAlert(err) {
+			cfg, cfgErr := linkConfig(id, token)
+			if cfgErr != nil {
+				return nil, cfgErr
+			}
+			conn, err = (&tls.Dialer{Config: cfg}).DialContext(ctx, network, addr)
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -88,4 +100,34 @@ func verifySubscriptionPeer(ctx context.Context, conn *tls.Conn, addr, id, token
 		return errors.New("subscription backup verification failed")
 	}
 	return conn.SetDeadline(time.Time{})
+}
+
+// A managed hub without a public certificate returns a TLS alert before
+// receiving any HTTP request. Retry only canonical links and only against
+// the same endpoint, with a trust pool containing exactly the link identity.
+func remoteTLSAlert(err error) bool {
+	var op *net.OpError
+	return errors.As(err, &op) && op.Op == "remote error"
+}
+
+func linkTLS(u *url.URL, err error) *tls.Config {
+	if !remoteTLSAlert(err) {
+		return nil
+	}
+	id, token, ok := subscriptionCredentials(u)
+	if !ok {
+		return nil
+	}
+	cfg, _ := linkConfig(id, token)
+	return cfg
+}
+
+func linkConfig(id, token string) (*tls.Config, error) {
+	pair, err := subscription.LinkCertificate(id, token)
+	if err != nil {
+		return nil, err
+	}
+	roots := x509.NewCertPool()
+	roots.AddCert(pair.Leaf)
+	return &tls.Config{MinVersion: tls.VersionTLS13, RootCAs: roots, ServerName: id + subscription.NameSuffix}, nil
 }

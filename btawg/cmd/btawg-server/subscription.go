@@ -175,7 +175,7 @@ func serveSubscriptions(ctx context.Context, p *panel.Panel, st *store.Store, s 
 			log.Printf("btawg-server: ignored cached subscription certificate: %v", err)
 		}
 		tlsConfig = &tls.Config{MinVersion: tls.VersionTLS12, GetCertificate: certificates.getCertificate}
-		readiness = certificates.status
+		readiness = certificates.linkStatus
 	}
 
 	lc := net.ListenConfig{}
@@ -231,4 +231,14 @@ func serveSubscriptions(ctx context.Context, p *panel.Panel, st *store.Store, s 
 		})
 	}()
 	return func() { cancel(); _ = web.Close(); <-done }
+}
+
+// The public certificate is optional for clients that authenticate the
+// subscription listener using the link. Keep ACME running for older clients.
+func (m *subscriptionCertificates) linkStatus() (bool, string) {
+	ready, message := m.status()
+	if ready {
+		return true, message
+	}
+	return true, "Ready for btawg-client v0.15.7 or later on TCP 2228. The saved link authenticates this hub. Public HTTPS for browsers and older clients is unavailable. See the hub log for certificate details."
 }

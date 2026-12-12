@@ -277,3 +277,51 @@ func TestSubscriptionBackup(t *testing.T) {
 		t.Fatal("retried certificate failure")
 	}
 }
+
+func TestSubscriptionWithoutPublicCertificate(t *testing.T) {
+	const id = "0123456789abcdef"
+	token := id + "." + strings.Repeat("A", 43)
+	link := "https://127.0.0.1:2228/sub/" + token
+	profile := config.ClientConfig{
+		Version: config.ClientVersion, ClientIP: "10.77.0.2", ServerIP: "10.77.0.1", Subnet: "10.77.0.0/24",
+		ServerPubKey: strings.Repeat("01", 32), ClientPrivKey: strings.Repeat("02", 32), ClientPubKey: strings.Repeat("03", 32),
+		InfoHash: strings.Repeat("04", 20), Transport: config.ModeExtTCP, CarrierEndpoint: "192.0.2.1:6881",
+	}
+	raw, err := profile.ImportString()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var gets atomic.Int32
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gets.Add(1)
+		if r.URL.Path != "/sub/"+token || r.TLS.Version != tls.VersionTLS13 {
+			t.Error("wrong request")
+		}
+		io.WriteString(w, raw)
+	}))
+	defer server.Close()
+	server.TLS = &tls.Config{GetConfigForClient: func(hello *tls.ClientHelloInfo) (*tls.Config, error) {
+		clientID, ok := subscription.ClientID(hello.ServerName)
+		if !ok || clientID != id {
+			return nil, io.EOF
+		}
+		pair, err := subscription.LinkCertificate(id, token)
+		return &tls.Config{Certificates: []tls.Certificate{pair}}, err
+	}}
+	server.StartTLS()
+	hc := &http.Client{Transport: &http.Transport{DisableKeepAlives: true, DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+		if addr != "127.0.0.1:2228" {
+			t.Error("unexpected port")
+		}
+		return (&net.Dialer{}).DialContext(ctx, network, server.Listener.Addr().String())
+	}}}
+	got, err := fetchSubscription(t.Context(), hc, link, nil)
+	if err != nil || got.url != link || got.profile != raw {
+		t.Fatal("failed to fetch with original link", err)
+	}
+	wrong := strings.Replace(link, "AAA", "BAA", 1)
+	_, err = fetchSubscription(t.Context(), hc, wrong, nil)
+	if err == nil || strings.Contains(err.Error(), "BAA") || gets.Load() != 1 {
+		t.Fatal("invalid key reached HTTP handler or leaked")
+	}
+}

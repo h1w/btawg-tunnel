@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"bittorrent-tunnel/btawg/internal/store"
+	"bittorrent-tunnel/btawg/internal/subscription"
 	"golang.org/x/crypto/acme"
 )
 
@@ -317,4 +318,66 @@ func TestSubscriptionBindFailureStatus(t *testing.T) {
 			t.Fatalf("status for %v: %s", cause, msg)
 		}
 	}
+}
+
+func TestSubscriptionLinkWhenBothACMEPortsBusy(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	const id = "aabbccddeeff1234"
+	if err := st.AllocateClient(store.ClientRecord{ID: id, GroupID: store.DefaultGroupID, PeerID: "test", PubKey: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RotateSubscription(id); err != nil {
+		t.Fatal(err)
+	}
+	token, err := st.SubscriptionToken(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := &subscriptionCertificates{host: "192.0.2.15", store: st}
+	_ = m.renew(t.Context(), func(context.Context) (*tls.Certificate, error) {
+		return nil, &net.OpError{Op: "listen", Err: syscall.EADDRINUSE}
+	})
+	if ready, msg := m.linkStatus(); !ready || !strings.Contains(msg, "v0.15.7") {
+		t.Fatal("subscription unavailable", msg)
+	}
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.TLS == nil || r.TLS.Version != tls.VersionTLS13 {
+			t.Error("expected TLS 1.3")
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	srv.TLS = &tls.Config{GetCertificate: m.getCertificate}
+	srv.StartTLS()
+	defer srv.Close()
+	check := func(tok string, want bool) {
+		t.Helper()
+		pair, err := subscription.LinkCertificate(id, tok)
+		if err != nil {
+			t.Fatal(err)
+		}
+		roots := x509.NewCertPool()
+		roots.AddCert(pair.Leaf)
+		hc := http.Client{Transport: &http.Transport{DisableKeepAlives: true, TLSClientConfig: &tls.Config{ServerName: id + subscription.NameSuffix, RootCAs: roots, MinVersion: tls.VersionTLS13}}}
+		resp, err := hc.Get(srv.URL)
+		if err == nil {
+			resp.Body.Close()
+		}
+		if (err == nil) != want {
+			t.Fatalf("expected success %v, got %v", want, err)
+		}
+	}
+	check(token, true)
+	if err := st.RotateSubscription(id); err != nil {
+		t.Fatal(err)
+	}
+	check(token, false)
+	next, err := st.SubscriptionToken(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check(next, true)
 }

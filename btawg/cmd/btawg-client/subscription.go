@@ -73,7 +73,17 @@ func fetchSubscriptionWithDial(ctx context.Context, hc *http.Client, link string
 	fetch.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	r, err := fetch.Do(req)
 	if err != nil && ctx.Err() == nil {
-		if id, token, ok := subscriptionBackup(u, err); ok {
+		if cfg := linkTLS(u, err); cfg != nil {
+			transport := &http.Transport{TLSClientConfig: cfg, DisableKeepAlives: true}
+			if primary, ok := hc.Transport.(*http.Transport); ok {
+				transport.DialContext = primary.DialContext
+			}
+			fetch.Transport = transport
+			r, err = fetch.Do(req.Clone(ctx))
+			if err != nil {
+				return vpnImport{}, errors.New("subscription TLS authentication failed; check the saved link and hub version")
+			}
+		} else if id, token, ok := subscriptionBackup(u, err); ok {
 			primaryErr := err
 			fetch.Transport = backupTransport(u.Hostname(), id, token, dial)
 			r, err = fetch.Do(req.Clone(ctx))

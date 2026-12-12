@@ -22,6 +22,7 @@ import (
 	"golang.org/x/crypto/acme"
 
 	"bittorrent-tunnel/btawg/internal/store"
+	"bittorrent-tunnel/btawg/internal/subscription"
 )
 
 const (
@@ -61,7 +62,17 @@ func (m *subscriptionCertificates) challengeConfig(hello *tls.ClientHelloInfo) (
 	return &tls.Config{MinVersion: tls.VersionTLS12, NextProtos: []string{acme.ALPNProto}, Certificates: []tls.Certificate{*cert}}, nil
 }
 
-func (m *subscriptionCertificates) getCertificate(*tls.ClientHelloInfo) (*tls.Certificate, error) {
+func (m *subscriptionCertificates) getCertificate(hello *tls.ClientHelloInfo) (*tls.Certificate, error) {
+	if hello != nil {
+		if id, ok := subscription.ClientID(hello.ServerName); ok {
+			token, err := m.store.SubscriptionToken(id)
+			if err != nil || token == "" {
+				return nil, errSubscriptionCertUnavailable
+			}
+			pair, err := subscription.LinkCertificate(id, token)
+			return &pair, err
+		}
+	}
 	pair := m.current.Load()
 	if pair == nil || !time.Now().Before(pair.Leaf.NotAfter) {
 		return nil, errSubscriptionCertUnavailable
