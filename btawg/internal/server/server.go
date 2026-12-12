@@ -306,7 +306,7 @@ func (s *Server) finish() error {
 		eng := s.router.engineForMode(mode)
 		b := bind.New()
 		repair := wrapAWG(eng, mode)
-		if mode == config.ModeExtTCP && carrier.WANPriorityEnabled() {
+		if mode == config.ModeExtTCP && s.wanTCPAddr.IsValid() && carrier.WANPriorityEnabled() {
 			repair.SetWANPriority(b.WANPriorityActive)
 		}
 		d := device.NewDevice(repair, b, device.NewLogger(device.LogLevelError, "btawg-"+mode+": "))

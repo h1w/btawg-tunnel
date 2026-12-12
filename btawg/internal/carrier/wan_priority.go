@@ -20,7 +20,12 @@ const (
 const wanPriorityExporter = "btawg Ext/TCP priority group v1"
 
 func WANPriorityEnabled() bool {
-	return os.Getenv("BTAWG_EXT_TCP_WAN_PRIORITY") == "1"
+	switch os.Getenv("BTAWG_EXT_TCP_WAN_PRIORITY") {
+	case "", "1":
+		return true
+	default:
+		return false
+	}
 }
 
 func WANPriorityModes() [2]string {

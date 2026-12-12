@@ -12,6 +12,7 @@ import (
 )
 
 func TestExtTCPWANListenerRejectsOtherFraming(t *testing.T) {
+	t.Setenv("BTAWG_EXT_TCP_WAN_PRIORITY", "")
 	base := strings.Repeat("a", 40)
 	hashes, err := extTCPWANHashes(base, config.ModeReqTCP)
 	if err != nil {
@@ -27,8 +28,14 @@ func TestExtTCPWANListenerRejectsOtherFraming(t *testing.T) {
 			t.Fatal(err)
 		}
 		if mode == config.ModeExtTCP {
-			if hashes[hash] != "ext" || len(hashes) != 1 {
+			priority := carrier.WANPriorityModes()
+			if hashes[hash] != "ext" || len(hashes) != 1+len(priority) {
 				t.Fatalf("incorrect allowed hashes: %v", hashes)
+			}
+			for _, lane := range priority {
+				if hashes[carrier.WANPriorityHash(hash, lane)] != lane {
+					t.Fatalf("missing priority lane %q", lane)
+				}
 			}
 			continue
 		}

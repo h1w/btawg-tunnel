@@ -3,9 +3,20 @@ name: release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      linux_version:
+        description: Stable version for the Linux client and server (vX.Y.Z)
+        required: true
+        type: string
+
+concurrency: release-${{ inputs.linux_version || github.ref_name }}
 
 permissions:
   contents: read
+
+env:
+  RELEASE_TAG: ${{ inputs.linux_version || github.ref_name }}
 
 jobs:
   binaries:
@@ -28,6 +39,11 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: btawg/go.mod
+      - name: verify Linux release input
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          test "$GITHUB_REF" = refs/heads/main
+          [[ "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
       - name: test before release
         run: go test ./... -count=1 -timeout 300s
       - name: build
@@ -35,12 +51,12 @@ jobs:
           CGO_ENABLED: '0'
         run: |
           test "$(go env GOHOSTARCH)" = "$GOARCH"
-          version_flags="-s -w -X bittorrent-tunnel/btawg/internal/service.Version=${GITHUB_REF_NAME}"
+          version_flags="-s -w -X bittorrent-tunnel/btawg/internal/service.Version=${RELEASE_TAG}"
           mkdir -p dist
           for kind in server client; do
             name="btawg-$kind-linux-$GOARCH"
             go build -trimpath -ldflags "$version_flags" -o "dist/$name" "./cmd/btawg-$kind"
-            test "$("dist/$name" --version)" = "$GITHUB_REF_NAME"
+            test "$("dist/$name" --version)" = "$RELEASE_TAG"
             (cd dist && sha256sum "$name") >> "dist/SHA256SUMS.linux-$GOARCH"
           done
       - uses: actions/upload-artifact@v4
@@ -50,6 +66,7 @@ jobs:
           if-no-files-found: error
 
   windows:
+    if: github.event_name == 'push'
     strategy:
       fail-fast: false
       matrix:
@@ -78,6 +95,7 @@ jobs:
           if-no-files-found: error
 
   release:
+    if: github.event_name == 'push'
     needs: [binaries, windows]
     runs-on: ubuntu-latest
     environment: windows-client-parity
@@ -122,3 +140,38 @@ jobs:
             dist/SHA256SUMS
           fail_on_unmatched_files: true
           generate_release_notes: true
+
+  linux-release:
+    if: github.event_name == 'workflow_dispatch'
+    needs: binaries
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: linux-*
+          merge-multiple: true
+      - name: verify Linux release assets
+        working-directory: dist
+        run: |
+          cat SHA256SUMS.linux-amd64 SHA256SUMS.linux-arm64 > SHA256SUMS
+          diff -u <(printf '%s\n' btawg-client-linux-amd64 btawg-client-linux-arm64 btawg-server-linux-amd64 btawg-server-linux-arm64) <(awk '{print $2}' SHA256SUMS | sort)
+          sha256sum --strict -c SHA256SUMS
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.linux_version }}
+          target_commitish: ${{ github.sha }}
+          name: ${{ inputs.linux_version }} (Linux)
+          body: |
+            Linux client and server for amd64 and arm64. Windows clients can download their latest platform release from the Releases page.
+          files: |
+            dist/btawg-server-linux-amd64
+            dist/btawg-client-linux-amd64
+            dist/btawg-server-linux-arm64
+            dist/btawg-client-linux-arm64
+            dist/SHA256SUMS
+          fail_on_unmatched_files: true
+          generate_release_notes: true
+          make_latest: true

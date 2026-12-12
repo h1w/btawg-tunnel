@@ -513,15 +513,35 @@ clients and allow the new TCP port through any firewall or NAT as needed.
 Other modes, DNS, transparent TUN traffic, native SOCKS and non-Linux
 clients retain their existing settings.
 
-For lower latency under load, set `BTAWG_EXT_TCP_WAN_PRIORITY=1` on both
-Linux endpoints in addition to the WAN settings above. Use an Ext/TCP
-import with the hub TLS public-key pin. The priority profile uses the same
+The Linux Ext/TCP WAN profile enables packet priority automatically. Use an
+Ext/TCP import with the hub TLS public-key pin. The profile uses the same
 WAN port for the bulk connection and two additional authenticated TCP
 connections. It sends small IPv4 datagrams, including ICMP and short TCP
 requests, through the auxiliary connections. Bulk streams keep their short
 tail packets on the primary connection to preserve ordering. TCP ACK-only
 packets also use the primary connection. If both auxiliary connections are
 unavailable, the primary connection carries the small datagrams as well.
+
+For installed Linux services, put the hub setting under `[Service]` in a
+drop-in created with `sudo systemctl edit btawg-server.service`:
+
+```ini
+[Service]
+Environment=BTAWG_EXT_TCP_WAN_LISTEN=0.0.0.0:16882
+```
+
+In the client's `sudo systemctl edit btawg-client.service` drop-in, use the
+hub's reachable IPv4 address and the same WAN port:
+
+```ini
+[Service]
+Environment=BTAWG_EXT_TCP_WAN_ENDPOINT=192.0.2.10:16882
+```
+
+After saving each drop-in, restart its running service with
+`systemctl try-restart`. The GitHub updater preserves the drop-ins. With an
+existing WAN setup, update the hub first and then the client. A drop-in can
+set `Environment=BTAWG_EXT_TCP_WAN_PRIORITY=0` to disable packet priority.
 
 **Operator prerequisites for the measured profile** are a Linux BBR
 controller available on both ends, `fq` on the actual client underlay

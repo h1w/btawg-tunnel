@@ -166,7 +166,7 @@ func (c *Client) start(tunDev tun.Device) error {
 		c.bind = newUnderlayBind()
 	} else {
 		b := carrierbind.New()
-		if mode == config.ModeExtTCP && carrier.WANPriorityEnabled() {
+		if c.wanEndpoint.IsValid() && carrier.WANPriorityEnabled() {
 			c.recovery.SetWANPriority(b.WANPriorityActive)
 		}
 		c.bind = b
