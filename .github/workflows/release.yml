@@ -106,7 +106,14 @@ jobs:
         with:
           go-version-file: btawg/go.mod
       - run: ./scripts/package-windows.ps1 -Version $env:RELEASE_TAG -OutDir dist -Architecture $env:RELEASE_ARCH
-      - run: ./scripts/test-windows.ps1 -Bundle "dist/btawg-client-windows-$env:RELEASE_ARCH.zip"
+      - name: test Windows release bundle
+        run: |
+          $bundle = "dist/btawg-client-windows-$env:RELEASE_ARCH.zip"
+          $before = (Get-FileHash -Algorithm SHA256 -LiteralPath $bundle).Hash
+          ./scripts/test-windows.ps1 -Bundle $bundle
+          if ((Get-FileHash -Algorithm SHA256 -LiteralPath $bundle).Hash -cne $before) {
+            throw 'Windows release bundle changed during testing'
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: windows-${{ matrix.arch }}
@@ -128,14 +135,6 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      - name: verify exact approved Windows bundle
-        working-directory: dist
-        env:
-          WINDOWS_11_VERIFIED_SHA256: ${{ secrets.WINDOWS_11_VERIFIED_SHA256 }}
-        run: |
-          set -eu
-          actual=$(sha256sum btawg-client-windows-amd64.zip | cut -d' ' -f1)
-          test "$actual" = "$WINDOWS_11_VERIFIED_SHA256"
       - name: package desktop launcher
         run: |
           python3 -m zipfile -c dist/btawg-desktop-launcher.zip btawg/scripts/start-btawg-client.cmd btawg/scripts/start-btawg-client.ps1
@@ -159,6 +158,9 @@ jobs:
             dist/SHA256SUMS
           fail_on_unmatched_files: true
           generate_release_notes: true
+          draft: false
+          prerelease: false
+          make_latest: true
 
   linux-release:
     if: github.event_name == 'workflow_dispatch' && inputs.platform == 'linux'

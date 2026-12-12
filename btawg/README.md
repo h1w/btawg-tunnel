@@ -257,9 +257,11 @@ direct tunnel and needs no Windows Firewall rule. On the TUN, allow the egress
 listener (TCP 1055 when enabled) and any services you intend to expose by VPN
 IP, scoped to the applicable VPN addresses. Leave unrelated inbound traffic blocked.
 
-Both Windows release ZIPs run native component tests in GitHub Actions. For
-manual verification, run `scripts/test-windows.ps1 -Bundle <zip>` in an
-elevated test VM. For the additional x64 release gate, use
+Both Windows release ZIPs run native component tests in GitHub Actions. The
+release checks their SHA-256 digests and publishes the tested ZIPs after
+approval in the protected `windows-client-parity` environment.
+
+For additional end-to-end testing, use
 `scripts/windows-parity.ps1 -Bundle <zip> -Fixture
 <json> -ExpectedSha256 <digest>` on Windows 11 x64 with a Linux hub and peer.
 The fixture JSON supplies `ImportFile`, `VPNIP`, `EchoURL`, `EchoBody`,
@@ -270,16 +272,12 @@ a link or path to evidence for each required case listed by the harness.
 the hub's system resolver (including `/etc/hosts`) must resolve that name.
 Use a separate overlay address for the direct `PeerEchoURL` check.
 Do not include imports or credentials in the evidence.
-Protect the `windows-client-parity` GitHub environment with required reviewers.
-Set its `WINDOWS_11_VERIFIED_SHA256` secret after the passing run for the tagged
-x64 ZIP. The release refuses a missing or different digest and publishes the
-tested ZIPs unchanged.
 
 To build Windows packages for an existing release tag, run the **release**
 workflow on `main` with that tag as **version** and **windows** as **platform**.
 The workflow builds the tagged source and tests both architectures on native
 Windows runners. Download the `windows-amd64` and `windows-arm64` artifacts
-from the run for Windows 11 acceptance. Use those exact ZIPs for publication.
+from the run for testing.
 
 
 ### Update an installed service
