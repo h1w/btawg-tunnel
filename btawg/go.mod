@@ -4,6 +4,8 @@ go 1.27.4
 
 replace github.com/anacrolix/go-utp => ./third_party/go-utp
 
+replace github.com/amnezia-vpn/amneziawg-go/v3 => ./third_party/amneziawg-go
+
 require (
 	github.com/Microsoft/go-winio v0.6.2
 	github.com/amnezia-vpn/amneziawg-go/v3 v3.1.20261116
