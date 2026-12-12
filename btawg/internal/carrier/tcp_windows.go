@@ -26,8 +26,10 @@ func TCPControl(_, _ string, conn syscall.RawConn) error {
 	return nil
 }
 
-func ExtTCPWANClientControl(_, _ string, _ syscall.RawConn) error {
-	return fmt.Errorf("Ext/TCP WAN profile is only supported on Linux")
+// The WAN profile uses the normal Windows TCP buffers and congestion control.
+// The dedicated Linux hub listener and authenticated priority lanes are shared.
+func ExtTCPWANClientControl(network, addr string, conn syscall.RawConn) error {
+	return TCPControl(network, addr, conn)
 }
 
 func ExtTCPWANHubControl(_, _ string, _ syscall.RawConn) error {

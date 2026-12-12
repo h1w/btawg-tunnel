@@ -3,11 +3,21 @@ package carrier
 import (
 	"io"
 	"net"
+	"runtime"
+	"syscall"
 	"testing"
 	"time"
 )
 
 func TestTCPControlCarriesDuplexTraffic(t *testing.T) {
+	checkTCPDuplex(t, TCPControl)
+	if runtime.GOOS == "windows" {
+		t.Run("WAN", func(t *testing.T) { checkTCPDuplex(t, ExtTCPWANClientControl) })
+	}
+}
+
+func checkTCPDuplex(t *testing.T, control func(string, string, syscall.RawConn) error) {
+	t.Helper()
 	ctx := t.Context()
 	listener := net.ListenConfig{Control: TCPControl}
 	ln, err := listener.Listen(ctx, "tcp4", "127.0.0.1:0")
@@ -15,7 +25,7 @@ func TestTCPControlCarriesDuplexTraffic(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer ln.Close()
-	dialer := net.Dialer{Control: TCPControl, Timeout: time.Second}
+	dialer := net.Dialer{Control: control, Timeout: time.Second}
 	a, err := dialer.DialContext(ctx, "tcp4", ln.Addr().String())
 	if err != nil {
 		t.Fatal(err)

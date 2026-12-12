@@ -489,11 +489,11 @@ then caps BBR pacing probes before requesting a larger send buffer, up to
 4 MiB requested (8 MiB accounted where the kernel allows it). LAN sockets
 and sockets without measured pressure retain the initial buffer.
 
-### Opt-in Linux AWG Extended/TCP WAN profile
+### Opt-in AWG Extended/TCP WAN profile
 
 This profile is for SOCKS5 CONNECT over **`socks5-awg-ext-tcp`** with a Linux
-kernel TUN client and a Linux hub. The stock listener and client settings
-remain the default. Use a separate IPv4 TCP port for the profile because the
+hub and a Linux or Windows real-TUN client. The stock listener and client
+settings remain the default. Use a separate IPv4 TCP port for the profile because the
 hub must leave the receive buffer unlocked **before SYN**, when the carrier
 family is not yet known. The extra port accepts only the existing AWG
 Extended/TCP handshake and the usual enrolled peers. It is not advertised by
@@ -506,7 +506,7 @@ in a local drop-in for `btawg-server.service` or `btawg-client.service`.
 | Side | Example | Effect |
 |---|---|---|
 | Hub | `BTAWG_EXT_TCP_WAN_LISTEN=0.0.0.0:16882` | Adds the Ext/TCP-only listener. Accepted sockets inherit BBR and an 8 MiB effective send buffer. Linux controls the receive buffer. |
-| Client | `BTAWG_EXT_TCP_WAN_ENDPOINT=192.0.2.10:16882` | For real-TUN AWG Ext/TCP only, overrides the imported endpoint and DHT, retains outer BBR with 8 MiB effective send/receive buffers, and requests a 4 MiB Reno send buffer (8 MiB effective) on the TUN-bound SOCKS upstream TCP socket. TCP uses the authenticated hub relay when available. |
+| Client | `BTAWG_EXT_TCP_WAN_ENDPOINT=192.0.2.10:16882` | For real-TUN AWG Ext/TCP only, overrides the imported endpoint and DHT. A Linux client retains outer BBR with 8 MiB effective send/receive buffers and requests a 4 MiB Reno send buffer (8 MiB effective) on the TUN-bound SOCKS upstream TCP socket. Linux uses the authenticated hub relay when available. |
 
 With the hub WAN profile enabled, the hub uses Reno on the relay socket
 for Ext/TCP flows and sizes its send buffer within Linux's existing
@@ -517,17 +517,25 @@ Use the real hub IPv4 address, an unused TCP port other than the stock
 carrier port, and your existing AWG Ext/TCP import. The hub can bind a specific
 local IPv4 address instead of `0.0.0.0`. Keep the stock carrier port for other
 clients and allow the new TCP port through any firewall or NAT as needed.
-Other modes, DNS, transparent TUN traffic, native SOCKS and non-Linux
-clients retain their existing settings.
+Other modes, DNS, transparent TUN traffic and native SOCKS retain their
+existing settings.
 
-The Linux Ext/TCP WAN profile enables packet priority automatically. Use an
-Ext/TCP import with the hub TLS public-key pin. The profile uses the same
+The Ext/TCP WAN profile enables packet priority automatically on both clients.
+Use an Ext/TCP import with the hub TLS public-key pin. The profile uses the same
 WAN port for the bulk connection and two additional authenticated TCP
 connections. It sends small IPv4 datagrams, including ICMP and short TCP
 requests, through the auxiliary connections. Bulk streams keep their short
 tail packets on the primary connection to preserve ordering. TCP ACK-only
 packets also use the primary connection. If both auxiliary connections are
 unavailable, the primary connection carries the small datagrams as well.
+
+On Windows, set `BTAWG_EXT_TCP_WAN_ENDPOINT` in the managed service process
+environment and restart the service. In an elevated PowerShell session,
+the same variable can be tested with `btawg-client.exe run -managed` while
+the installed service is stopped. Windows uses the normal Winsock buffers
+and congestion controller on the carrier and reaches SOCKS destinations
+through the hub's IP forwarding and NAT. Configure the dedicated TCP port
+on the Linux hub before switching clients to it.
 
 For installed Linux services, put the hub setting under `[Service]` in a
 drop-in created with `sudo systemctl edit btawg-server.service`:

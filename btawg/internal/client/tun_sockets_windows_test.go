@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/netip"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -107,11 +108,40 @@ func TestWindowsOverlayUDPReplySurvivesHubPathChange(t *testing.T) {
 }
 
 func TestWindowsSOCKSConnectRoutesTCPToPublicDestination(t *testing.T) {
+	for _, profile := range []struct{ name, endpoint string }{
+		{"stock", ""}, {"wan", "192.0.2.1:16882"},
+	} {
+		t.Run(profile.name, func(t *testing.T) {
+			t.Setenv("BTAWG_EXT_TCP_WAN_ENDPOINT", profile.endpoint)
+			checkWindowsRoutedSOCKS(t, profile.endpoint)
+		})
+	}
+}
+
+func checkWindowsRoutedSOCKS(t *testing.T, endpoint string) {
+	t.Helper()
+	const stockEndpoint = "192.0.2.1:6881"
 	cfg := config.ClientConfig{
-		Transport: config.ModeExtTCP,
-		ClientIP:  "10.77.0.4",
-		ServerIP:  "10.77.0.1",
-		Subnet:    "10.77.0.0/24",
+		Transport:       config.ModeExtTCP,
+		ClientIP:        "10.77.0.4",
+		ServerIP:        "10.77.0.1",
+		Subnet:          "10.77.0.0/24",
+		InfoHash:        strings.Repeat("a", 40),
+		CarrierEndpoint: stockEndpoint,
+	}
+	c, err := newKernelClient(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.startDiscovery(); err != nil {
+		t.Fatal(err)
+	}
+	if endpoint == "" {
+		endpoint = stockEndpoint
+	}
+	addrs, err := c.disc(t.Context())
+	if err != nil || len(addrs) != 1 || addrs[0].String() != endpoint {
+		t.Fatalf("Windows Ext/TCP discovery = %v, %v, want %s", addrs, err, endpoint)
 	}
 	local := netip.MustParseAddr(cfg.ClientIP)
 	target := netip.MustParseAddrPort("93.184.216.77:443")
@@ -124,7 +154,6 @@ func TestWindowsSOCKSConnectRoutesTCPToPublicDestination(t *testing.T) {
 			owner.release()
 		}
 	})
-	c := &Client{cfg: cfg}
 	if err := p.proxySockets(c, local); err != nil {
 		t.Fatal(err)
 	}
@@ -194,9 +223,58 @@ func TestWindowsSOCKSConnectRoutesTCPToPublicDestination(t *testing.T) {
 		if _, err := io.ReadFull(app, got); err != nil || !bytes.Equal(got, payload) {
 			t.Fatalf("SOCKS response = %q, err = %v", got, err)
 		}
+		checkWindowsSOCKSUpload(t, ctx, app, s, p, local, target,
+			tcp.SourcePort(), tcp.SequenceNumber()+1, serverSeq+1+uint32(len(payload)))
 	case <-ctx.Done():
 		t.Fatal("SOCKS CONNECT did not emit a TCP packet through the VPN")
 	}
+}
+
+func checkWindowsSOCKSUpload(t *testing.T, ctx context.Context, app net.Conn, s *sharedTUN, p *tunPath,
+	local netip.Addr, target netip.AddrPort, clientPort uint16, firstSeq, serverSeq uint32) {
+	t.Helper()
+	payload := bytes.Repeat([]byte("Windows SOCKS TCP upload\n"), 1<<15)
+	written := make(chan error, 1)
+	go func() {
+		_, err := io.Copy(app, bytes.NewReader(payload))
+		written <- err
+	}()
+	var received uint32
+	for received < uint32(len(payload)) {
+		select {
+		case wire := <-p.packets:
+			packet := header.IPv4((*wire)[packetHeadroom:])
+			tcp := header.TCP(packet.Payload())
+			data := tcp.Payload()
+			if len(data) == 0 {
+				s.pool.Put(wire)
+				continue
+			}
+			if packet.DestinationAddress() != tcpip.AddrFrom4(target.Addr().As4()) || tcp.DestinationPort() != target.Port() {
+				t.Fatal("SOCKS upload packet left on the wrong route")
+			}
+			start := tcp.SequenceNumber() - firstSeq
+			end := start + uint32(len(data))
+			if start > uint32(len(payload)) || end > uint32(len(payload)) || !bytes.Equal(data, payload[start:end]) {
+				t.Fatalf("incorrect upload payload at sequence offset %d", start)
+			}
+			if start <= received && end > received {
+				received = end
+			}
+			s.pool.Put(wire)
+			ack := overlayTCPPacket(target.Addr(), local, target.Port(), clientPort,
+				serverSeq, firstSeq+received, header.TCPFlagAck, nil)
+			if !p.deliverOverlay(ack) {
+				t.Fatal("upload ACK did not reach its VPN socket")
+			}
+		case <-ctx.Done():
+			t.Fatalf("routed SOCKS upload stalled after %d of %d bytes", received, len(payload))
+		}
+	}
+	if err := <-written; err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("verified %d SOCKS upload bytes to %s", received, target)
 }
 
 func overlayTCPPacket(src, dst netip.Addr, sport, dport uint16, seq, ack uint32, flags header.TCPFlags, payload []byte) []byte {
