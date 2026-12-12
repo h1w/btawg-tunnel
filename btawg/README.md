@@ -229,6 +229,9 @@ same name is still a conflict.
 
 Windows carrier sockets keep their selected physical interface between route
 changes; btawg revalidates the selection when Windows reports network changes.
+Windows SOCKS5 CONNECT on the hub route sends TCP to the destination through
+the VPN. The Linux hub applies its Internet access policy, forwards the
+packets, and performs NAT, as with the standard Linux Ext/TCP path.
 The userspace SOCKS packet pump waits when its transport queue is full. If
 the upstream link queue also fills, it reports backpressure to the IP stack
 instead of silently accepting another packet. The Adaptive details screen
