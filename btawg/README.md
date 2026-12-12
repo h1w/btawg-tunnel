@@ -513,6 +513,16 @@ clients and allow the new TCP port through any firewall or NAT as needed.
 Other modes, DNS, transparent TUN traffic, native SOCKS and non-Linux
 clients retain their existing settings.
 
+For lower latency under load, set `BTAWG_EXT_TCP_WAN_PRIORITY=1` on both
+Linux endpoints in addition to the WAN settings above. Use an Ext/TCP
+import with the hub TLS public-key pin. The priority profile uses the same
+WAN port for the bulk connection and two additional authenticated TCP
+connections. It sends small IPv4 datagrams, including ICMP and short TCP
+requests, through the auxiliary connections. Bulk streams keep their short
+tail packets on the primary connection to preserve ordering. TCP ACK-only
+packets also use the primary connection. If both auxiliary connections are
+unavailable, the primary connection carries the small datagrams as well.
+
 **Operator prerequisites for the measured profile** are a Linux BBR
 controller available on both ends, `fq` on the actual client underlay
 interface, at least 4 MiB for `net.core.wmem_max` on both hosts and for

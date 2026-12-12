@@ -14,6 +14,19 @@ was direct only in its own reference row. All eight other modes kept SOCKS.
 
 ## Observed results
 
+The [Ext/TCP priority cohort](main-ext-tcp-priority.tsv) used the exact
+runtime `d69c204ee2298910d6d28784bae9c7835e70fb23`
+with runner `d948ef6aa40f80976f78f00e02eef9eacedfac5d`.
+The full Linux SOCKS5 path used AWG 3.1, the authenticated hub relay and a
+private origin. The tests used 30-second send windows at 200 ms RTT and
+1% loss per direction across three seed pairs. Verified goodput reached
+52.756–56.489 Mbps down and 60.510–63.894 Mbps up.
+All six trials exceeded 50 Mbps. Loaded ICMP p95 was
+201–202 ms (900/900 replies).
+Short TCP request and reply probes through a separate SOCKS5 connection
+during each bulk transfer had p95 of 202.025–203.037 ms
+(900/900 replies).
+
 The [integrated Ext/TCP WAN relay cohort](main-ext-tcp-relay.tsv) used
 `5650a0616aa97756feb5c0ff16d12c3c94f6ebee` and lab runner `a5b03b9`.
 All 14 transfers used the real SOCKS5 listener, one Ext/TCP carrier over
