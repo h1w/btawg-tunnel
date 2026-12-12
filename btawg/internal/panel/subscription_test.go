@@ -9,6 +9,7 @@ import (
 
 	"bittorrent-tunnel/btawg/internal/config"
 	"bittorrent-tunnel/btawg/internal/store"
+	"bittorrent-tunnel/btawg/internal/subscription"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -105,6 +106,15 @@ func TestSubscriptionLifecycle(t *testing.T) {
 	post("/clients/subscription", id, "wrong", 403)
 	post("/clients/subscription", id, csrf, 302)
 	first := link(importPage)
+	proofResponse, err := public.Client().Head(public.URL + subscription.ProofPath + id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	proofResponse.Body.Close()
+	proof, err := subscription.Proof(*proofResponse.TLS, strings.TrimPrefix(first, "/sub/"))
+	if err != nil || proofResponse.StatusCode != 204 || proofResponse.Header.Get(subscription.ProofHeader) != proof {
+		t.Fatal("missing or incorrect subscription proof", err)
+	}
 	other := createClientForTest(t, c, admin.URL, "deleted")
 	post("/clients/subscription", other, csrf, 302)
 	otherLink := link("/clients/import?id=" + other)

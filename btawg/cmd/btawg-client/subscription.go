@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -12,6 +14,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"bittorrent-tunnel/btawg/internal/client"
@@ -22,7 +25,7 @@ import (
 const maxSubscriptionProfile = 64 << 10
 
 var subscriptionHTTP = &http.Client{Transport: &http.Transport{DialContext: (&net.Dialer{
-	Timeout: 10 * time.Second,
+	Timeout: 4 * time.Second,
 }).DialContext, DisableKeepAlives: true}}
 
 type vpnImport struct {
@@ -51,6 +54,10 @@ func resolveVPNImport(input string, previous *client.ManagedConfig) (vpnImport, 
 }
 
 func fetchSubscription(ctx context.Context, hc *http.Client, link string, local *client.ManagedConfig) (vpnImport, error) {
+	return fetchSubscriptionWithDial(ctx, hc, link, local, (&tls.Dialer{}).DialContext)
+}
+
+func fetchSubscriptionWithDial(ctx context.Context, hc *http.Client, link string, local *client.ManagedConfig, dial func(context.Context, string, string) (net.Conn, error)) (vpnImport, error) {
 	u, err := url.Parse(link)
 	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.Fragment != "" || u.Opaque != "" {
 		return vpnImport{}, errors.New("expected a btawg:// import or an HTTPS subscription link")
@@ -65,10 +72,20 @@ func fetchSubscription(ctx context.Context, hc *http.Client, link string, local 
 	fetch.Timeout = 10 * time.Second
 	fetch.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	r, err := fetch.Do(req)
+	if err != nil && ctx.Err() == nil {
+		if id, token, ok := subscriptionBackup(u, err); ok {
+			primaryErr := err
+			fetch.Transport = backupTransport(u.Hostname(), id, token, dial)
+			r, err = fetch.Do(req.Clone(ctx))
+			if err != nil {
+				return vpnImport{}, fmt.Errorf("%w (TCP 2228; verified backup on 443 unavailable)", subscriptionRequestError(primaryErr))
+			}
+		}
+	}
 	if err != nil {
 		// Even a wrapped transport error can quote a malformed redirect's
 		// Location, which can contain the bearer path. Never persist it.
-		return vpnImport{}, errors.New("subscription HTTPS request failed")
+		return vpnImport{}, subscriptionRequestError(err)
 	}
 	defer r.Body.Close()
 	if r.StatusCode != http.StatusOK {
@@ -87,6 +104,38 @@ func fetchSubscription(ctx context.Context, hc *http.Client, link string, local 
 		return vpnImport{}, errors.New("subscription returned an invalid btawg profile for the selected transports")
 	}
 	return vpnImport{profile: raw, url: link, mode: config.CanonicalMode(cfg.Transport)}, nil
+}
+
+// Use only fixed messages. URL errors can contain the subscription token.
+func subscriptionRequestError(err error) error {
+	var dns *net.DNSError
+	var invalid x509.CertificateInvalidError
+	var reason string
+	switch {
+	case errors.As(err, &dns):
+		reason = "DNS lookup failed"
+	case errors.As(err, &x509.UnknownAuthorityError{}):
+		reason = "untrusted certificate chain (check server chain and client CA certificates)"
+	case errors.As(err, &x509.HostnameError{}):
+		reason = "certificate does not match the subscription host"
+	case errors.As(err, &invalid) && invalid.Reason == x509.Expired:
+		reason = "certificate expired or not yet valid (check clocks and renewal)"
+	case errors.As(err, new(*tls.CertificateVerificationError)):
+		reason = "certificate verification failed"
+	case errors.As(err, &tls.RecordHeaderError{}):
+		reason = "expected TLS on the subscription port"
+	case errors.Is(err, syscall.ECONNREFUSED):
+		reason = "connection refused (check subscription listener)"
+	case errors.Is(err, syscall.ECONNRESET), errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF):
+		reason = "connection closed by peer"
+	case errors.Is(err, syscall.ENETUNREACH), errors.Is(err, syscall.EHOSTUNREACH):
+		reason = "network or host unreachable"
+	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, syscall.ETIMEDOUT):
+		reason = "connection timed out"
+	default:
+		reason = "check subscription TLS status in the server panel"
+	}
+	return errors.New("subscription HTTPS request failed: " + reason)
 }
 
 func validSubscriptionProfile(cfg config.ClientConfig, local *client.ManagedConfig) bool {

@@ -45,6 +45,7 @@ func serverSetup() (*service.Screen, error) {
 			{Label: "Subscription certificate PEM file", Value: launch.SubscriptionCert},
 			{Label: "Subscription private key PEM file", Value: launch.SubscriptionKey},
 			{Label: "Automatic subscription certificates", Toggle: true, Checked: launch.automatic(true)},
+			{Label: "Backup subscription HTTPS on TCP 443", Toggle: true, Checked: launch.backup(true)},
 		},
 		Save: func(fields []service.Field) (*service.Screen, error) {
 			launch.Store, launch.TUNName = strings.TrimSpace(fields[0].Value), strings.TrimSpace(fields[1].Value)
@@ -53,6 +54,7 @@ func serverSetup() (*service.Screen, error) {
 			launch.SubscriptionCert = strings.TrimSpace(fields[4].Value)
 			launch.SubscriptionKey = strings.TrimSpace(fields[5].Value)
 			launch.SubscriptionAuto = new(fields[6].Checked)
+			launch.SubscriptionBackup = new(fields[7].Checked)
 			return nil, launch.save()
 		},
 	}, nil

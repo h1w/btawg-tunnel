@@ -836,6 +836,24 @@ existing managed hub enables this default on the next service start.
   listener failures do not stop the VPN. Reload the import page after the
   certificate is ready. Renewals keep the same URL and token.
 
+### Backup for unreachable TCP 2228
+
+Starting with v0.15.5, update the hub first and then the client. Managed
+hubs also serve subscriptions on TCP 443 when available. Allow that port
+through the network to the hub. An existing listener on 443 prevents the
+backup from starting. The hub logs which ports it could bind. Disable the
+backup in **Service settings** or with `-subscription-backup=false`.
+Foreground hubs opt in with `-subscription-backup`.
+
+Keep the original `:2228/sub/…` link. On a connection failure, the client
+tries the same host on 443 for both initial import and **Refresh subscription**.
+It verifies HTTPS and sends the client ID to check a proof tied to the TLS
+connection before sending the secret URL. Certificate verification failures
+and HTTP errors on 2228 do not trigger this retry. Both listeners share the
+same certificate, token and revocation state. No link rotation is necessary.
+
+### Certificate settings and enrollment
+
 Automatic mode registers a Let's Encrypt account under the
 [Subscriber Agreement](https://letsencrypt.org/repository/). For a foreground
 hub, opt in with `btawg-server run -subscription-auto`. To disable automatic

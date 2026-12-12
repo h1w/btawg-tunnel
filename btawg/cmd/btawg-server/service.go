@@ -261,7 +261,7 @@ func runCmd(parent context.Context, args []string) error {
 	}
 
 	p := panel.New(st, srv, "admin", cfg.AdminPassHash)
-	if closeSubscriptions := serveSubscriptions(ctx, p, st, subscription, srv.Config().ExternalIP, *managed); closeSubscriptions != nil {
+	if closeSubscriptions := serveSubscriptions(ctx, p, st, subscription, srv.Config(), *managed); closeSubscriptions != nil {
 		defer closeSubscriptions()
 	}
 	web := &http.Server{Handler: p.Handler(), ReadHeaderTimeout: 5 * time.Second}

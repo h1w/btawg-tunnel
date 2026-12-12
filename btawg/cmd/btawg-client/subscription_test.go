@@ -2,16 +2,24 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync"
+	"sync/atomic"
+	"syscall"
 	"testing"
 
 	"bittorrent-tunnel/btawg/internal/client"
 	"bittorrent-tunnel/btawg/internal/config"
+	"bittorrent-tunnel/btawg/internal/subscription"
 )
 
 func TestRefreshSubscriptionPreservesLocalSettings(t *testing.T) {
@@ -189,5 +197,83 @@ func completeTestRefresh(t *testing.T, s *httptest.Server, path string, saved cl
 	saved.Import = v2
 	if !reflect.DeepEqual(saved, got) {
 		t.Fatal("refresh did not preserve enabled modes, balancers, credentials, routes or listen settings")
+	}
+}
+
+func TestSubscriptionRequestError(t *testing.T) {
+	for _, tc := range []struct {
+		err  error
+		want string
+	}{
+		{x509.UnknownAuthorityError{}, "untrusted"},
+		{x509.HostnameError{}, "does not match"},
+		{x509.CertificateInvalidError{Reason: x509.Expired}, "expired"},
+		{syscall.ECONNREFUSED, "refused"},
+		{context.DeadlineExceeded, "timed out"},
+	} {
+		got := subscriptionRequestError(&url.Error{Op: "Get", URL: "https://example.org/sub/secret", Err: tc.err}).Error()
+		if !strings.Contains(got, tc.want) || strings.Contains(got, "secret") {
+			t.Errorf("want %q, got %q", tc.want, got)
+		}
+	}
+}
+
+func TestSubscriptionBackup(t *testing.T) {
+	const id = "0123456789abcdef"
+	token := id + "." + strings.Repeat("A", 43)
+	link := "https://127.0.0.1:2228/sub/" + token
+	profile := config.ClientConfig{
+		Version: config.ClientVersion, ClientIP: "10.77.0.2", ServerIP: "10.77.0.1", Subnet: "10.77.0.0/24",
+		ServerPubKey: strings.Repeat("01", 32), ClientPrivKey: strings.Repeat("02", 32), ClientPubKey: strings.Repeat("03", 32),
+		InfoHash: strings.Repeat("04", 20), Transport: config.ModeExtTCP, CarrierEndpoint: "192.0.2.1:6881",
+	}
+	raw, err := profile.ImportString()
+	if err != nil {
+		t.Fatal(err)
+	}
+	primary := &http.Client{Transport: &http.Transport{DialContext: func(context.Context, string, string) (net.Conn, error) {
+		return nil, &net.OpError{Op: "dial", Net: "tcp", Err: syscall.ETIMEDOUT}
+	}}}
+	var gets atomic.Int32
+	var replay string
+	var once sync.Once
+	s := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == "HEAD" && r.URL.Path == subscription.ProofPath+id {
+			once.Do(func() {
+				var err error
+				replay, err = subscription.Proof(*r.TLS, token)
+				if err != nil {
+					t.Error(err)
+				}
+			})
+			w.Header().Set(subscription.ProofHeader, replay)
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		gets.Add(1)
+		if r.URL.Path != "/sub/"+token {
+			t.Error("wrong profile path")
+		}
+		io.WriteString(w, raw)
+	}))
+	defer s.Close()
+	dial := func(ctx context.Context, network, addr string) (net.Conn, error) {
+		if addr != "127.0.0.1:443" {
+			t.Errorf("unexpected backup %s", addr)
+		}
+		d := tls.Dialer{Config: s.Client().Transport.(*http.Transport).TLSClientConfig}
+		return d.DialContext(ctx, network, s.Listener.Addr().String())
+	}
+	got, err := fetchSubscriptionWithDial(t.Context(), primary, link, nil, dial)
+	if err != nil || got.url != link || got.profile != raw {
+		t.Fatal("failed to fetch with original link", err)
+	}
+	_, err = fetchSubscriptionWithDial(t.Context(), primary, link, nil, dial)
+	if err == nil || strings.Contains(err.Error(), token) || gets.Load() != 1 {
+		t.Fatal("replayed proof accepted or token exposed")
+	}
+	u, _ := url.Parse(link)
+	if _, _, ok := subscriptionBackup(u, x509.UnknownAuthorityError{}); ok {
+		t.Fatal("retried certificate failure")
 	}
 }

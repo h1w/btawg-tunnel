@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"bittorrent-tunnel/btawg/internal/store"
+	"bittorrent-tunnel/btawg/internal/subscription"
 )
 
 // SubscriptionPort is the public TLS port for profile downloads.
@@ -65,6 +66,21 @@ func (p *Panel) rotateSubscription(w http.ResponseWriter, r *http.Request) {
 func (p *Panel) downloadSubscription(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer")
+	if id, ok := strings.CutPrefix(r.URL.Path, subscription.ProofPath); ok && r.Method == http.MethodHead && r.TLS != nil {
+		token, err := p.st.SubscriptionToken(id)
+		if err != nil || token == "" {
+			http.NotFound(w, r)
+			return
+		}
+		proof, err := subscription.Proof(*r.TLS, token)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set(subscription.ProofHeader, proof)
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
 	token, ok := strings.CutPrefix(r.URL.Path, "/sub/")
 	if !ok || r.Method != http.MethodGet || r.TLS == nil {
 		http.NotFound(w, r)
