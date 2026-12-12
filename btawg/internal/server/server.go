@@ -519,7 +519,7 @@ func (s *Server) Run(ctx context.Context) error {
 					errs <- err
 					return
 				}
-				if !s.startCarrierSession(runCtx, c, ln.proto, s.hashes) {
+				if !s.startCarrierSession(runCtx, c, ln.proto, s.hashes, false) {
 					return
 				}
 			}
@@ -538,7 +538,7 @@ func (s *Server) Run(ctx context.Context) error {
 	}
 }
 
-func (s *Server) startCarrierSession(ctx context.Context, c net.Conn, proto string, hashes map[[20]byte]string) bool {
+func (s *Server) startCarrierSession(ctx context.Context, c net.Conn, proto string, hashes map[[20]byte]string, wan bool) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	select {
@@ -546,7 +546,7 @@ func (s *Server) startCarrierSession(ctx context.Context, c net.Conn, proto stri
 		_ = c.Close()
 		return false
 	default:
-		s.carrierWG.Go(func() { s.acceptConn(ctx, c, proto, hashes) })
+		s.carrierWG.Go(func() { s.acceptConn(ctx, c, proto, hashes, wan) })
 		return true
 	}
 }
@@ -597,7 +597,7 @@ func carrierMode(family, proto string) string {
 	return ""
 }
 
-func (s *Server) acceptConn(ctx context.Context, c net.Conn, proto string, hashes map[[20]byte]string) {
+func (s *Server) acceptConn(ctx context.Context, c net.Conn, proto string, hashes map[[20]byte]string, wan bool) {
 	defer c.Close()
 	stop := context.AfterFunc(ctx, func() { _ = c.Close() })
 	defer stop()
@@ -617,11 +617,18 @@ func (s *Server) acceptConn(ctx context.Context, c net.Conn, proto string, hashe
 	if !ok {
 		return
 	}
+	if lane := carrier.WANPriorityIndex(family); lane >= 0 {
+		if wan {
+			s.acceptExtTCPWANPriority(ctx, c, t, rec, lane)
+		}
+		return
+	}
 	mode := carrierMode(family, proto)
 	if mode == "" {
 		return
 	}
 	var secure *tls.Conn
+	var groupKey [32]byte
 	recordMode := carrier.ExtendedExperiment(t)
 	if strings.HasSuffix(family, "-tls") || recordMode != "" {
 		pin, err := iptunnel.PublicKey(rec.PrivKey, iptunnel.Client)
@@ -637,6 +644,12 @@ func (s *Server) acceptConn(ctx context.Context, c net.Conn, proto string, hashe
 			return
 		}
 		if recordMode != "" {
+			if wan && mode == config.ModeExtTCP && carrier.WANPriorityEnabled() {
+				groupKey, err = carrier.WANPriorityKey(secure)
+				if err != nil {
+					return
+				}
+			}
 			records, err := iptunnel.SecureDatagramRecords(secure, base, recordMode)
 			if err != nil {
 				return
@@ -656,6 +669,11 @@ func (s *Server) acceptConn(ctx context.Context, c net.Conn, proto string, hashe
 		}
 		defer timed.Wait()
 		t = timed
+		if groupKey != ([32]byte{}) {
+			priority := carrier.NewWANPriority(t, groupKey)
+			defer priority.Wait()
+			t = priority
+		}
 	}
 	ip := netip.MustParseAddr(rec.IP)
 	s.applyMu.Lock()

@@ -21,7 +21,13 @@ func extTCPWANHashes(base, legacy string) (map[[20]byte]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return map[[20]byte]string{key: config.CarrierFraming(config.ModeExtTCP)}, nil
+	hashes := map[[20]byte]string{key: config.CarrierFraming(config.ModeExtTCP)}
+	if carrier.WANPriorityEnabled() {
+		for _, mode := range carrier.WANPriorityModes() {
+			hashes[carrier.WANPriorityHash(key, mode)] = mode
+		}
+	}
+	return hashes, nil
 }
 
 func (s *Server) openExtTCPWAN() error {
@@ -61,7 +67,7 @@ func (s *Server) serveExtTCPWAN(ctx context.Context) {
 			}
 			return
 		}
-		if !s.startCarrierSession(ctx, c, "tcp", s.wanTCPHashes) {
+		if !s.startCarrierSession(ctx, c, "tcp", s.wanTCPHashes, true) {
 			return
 		}
 	}

@@ -12,7 +12,6 @@ import (
 	"os"
 	"strconv"
 	"sync/atomic"
-	"syscall"
 	"time"
 
 	"github.com/amnezia-vpn/amneziawg-go/v3/conn"
@@ -481,24 +480,13 @@ func (c *Client) connectCarrier(ctx context.Context, addr netip.AddrPort) (carri
 		}
 		closeSocket = sock.Close
 	case config.ModeExtTCP, config.ModeReqTCP, config.ModeTLSExtTCP, config.ModeTLSReqTCP:
-		var guard tunsetup.UnderlayDialGuard
 		control := carrier.TCPControl
 		if c.wanEndpoint.IsValid() {
 			control = carrier.ExtTCPWANClientControl
 		}
-		d := net.Dialer{Control: func(network, address string, raw syscall.RawConn) error {
-			if err := guard.Control(network, address, raw); err != nil {
-				return err
-			}
-			return control(network, address, raw)
-		}}
-		conn, err = d.DialContext(ctx, "tcp", addr.String())
+		conn, err = dialCarrierTCP(ctx, addr, control)
 		if err != nil {
-			return nil, nil, fmt.Errorf("carrier dial %s: %w", addr, err)
-		}
-		conn, err = guard.Protect(conn, addr.Addr())
-		if err != nil {
-			return nil, nil, fmt.Errorf("carrier underlay: %w", err)
+			return nil, nil, err
 		}
 	default:
 		return nil, nil, fmt.Errorf("unknown transport %q", c.cfg.Transport)
@@ -528,8 +516,9 @@ func (c *Client) connectCarrier(ctx context.Context, addr netip.AddrPort) (carri
 		}
 	}
 	base := t
+	var groupKey [32]byte
 	if err == nil && carrier.ExtendedExperiment(t) != "" {
-		t, err = c.protectCarrier(ctx, conn, base, carrier.ExtendedExperiment(base))
+		t, groupKey, err = c.protectCarrier(ctx, conn, base, carrier.ExtendedExperiment(base))
 		if err != nil {
 			base.Wait()
 		}
@@ -562,23 +551,38 @@ func (c *Client) connectCarrier(ctx context.Context, addr netip.AddrPort) (carri
 			return nil, nil, err
 		}
 	}
+	if groupKey != ([32]byte{}) {
+		priority := carrier.NewWANPriority(t, groupKey)
+		t = priority
+		for index, mode := range carrier.WANPriorityModes() {
+			go c.runWANPriority(ctx, addr, infoHash, peerID, mode, index, priority)
+		}
+	}
 	return t, conn, nil
 }
 
-func (c *Client) protectCarrier(ctx context.Context, raw net.Conn, base carrier.Transport, mode string) (carrier.Transport, error) {
+func (c *Client) protectCarrier(ctx context.Context, raw net.Conn, base carrier.Transport, mode string) (carrier.Transport, [32]byte, error) {
 	id, err := iptunnel.NewIdentity(c.cfg.ClientPrivKey, iptunnel.Client)
 	if err != nil {
-		return nil, err
+		return nil, [32]byte{}, err
 	}
 	cfg, err := id.TLS(c.cfg.TLSServerKey)
 	if err != nil {
-		return nil, err
+		return nil, [32]byte{}, err
 	}
 	secure := tls.Client(iptunnel.Stream(raw, base), cfg)
 	if err := secure.HandshakeContext(ctx); err != nil {
-		return nil, fmt.Errorf("protected carrier authentication: %w", err)
+		return nil, [32]byte{}, fmt.Errorf("protected carrier authentication: %w", err)
 	}
-	return iptunnel.SecureDatagramRecords(secure, base, mode)
+	var key [32]byte
+	if c.wanEndpoint.IsValid() && carrier.WANPriorityEnabled() {
+		key, err = carrier.WANPriorityKey(secure)
+		if err != nil {
+			return nil, key, err
+		}
+	}
+	records, err := iptunnel.SecureDatagramRecords(secure, base, mode)
+	return records, key, err
 }
 
 // Close tears the client down.
