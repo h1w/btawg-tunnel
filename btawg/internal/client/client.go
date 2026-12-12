@@ -166,7 +166,7 @@ func (c *Client) start(tunDev tun.Device) error {
 		c.bind = newUnderlayBind()
 	} else {
 		b := carrierbind.New()
-		if c.wanEndpoint.IsValid() && carrier.WANPriorityEnabled() {
+		if mode == config.ModeExtTCP && carrier.WANPriorityEnabled() {
 			c.recovery.SetWANPriority(b.WANPriorityActive)
 		}
 		c.bind = b
@@ -484,11 +484,7 @@ func (c *Client) connectCarrier(ctx context.Context, addr netip.AddrPort) (carri
 		}
 		closeSocket = sock.Close
 	case config.ModeExtTCP, config.ModeReqTCP, config.ModeTLSExtTCP, config.ModeTLSReqTCP:
-		control := carrier.TCPControl
-		if c.wanEndpoint.IsValid() {
-			control = carrier.ExtTCPWANClientControl
-		}
-		conn, err = dialCarrierTCP(ctx, addr, control)
+		conn, err = dialCarrierTCP(ctx, addr, c.carrierTCPControl())
 		if err != nil {
 			return nil, nil, err
 		}
@@ -574,12 +570,16 @@ func (c *Client) protectCarrier(ctx context.Context, raw net.Conn, base carrier.
 	if err != nil {
 		return nil, [32]byte{}, err
 	}
+	priority := c.cfg.Transport == config.ModeExtTCP && carrier.WANPriorityEnabled()
+	if priority {
+		cfg.NextProtos = []string{carrier.WANPriorityALPN}
+	}
 	secure := tls.Client(iptunnel.Stream(raw, base), cfg)
 	if err := secure.HandshakeContext(ctx); err != nil {
 		return nil, [32]byte{}, fmt.Errorf("protected carrier authentication: %w", err)
 	}
 	var key [32]byte
-	if c.wanEndpoint.IsValid() && carrier.WANPriorityEnabled() {
+	if priority && (c.wanEndpoint.IsValid() || secure.ConnectionState().NegotiatedProtocol == carrier.WANPriorityALPN) {
 		key, err = carrier.WANPriorityKey(secure)
 		if err != nil {
 			return nil, key, err

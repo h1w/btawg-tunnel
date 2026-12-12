@@ -19,7 +19,7 @@ func TestTCPControlCarriesDuplexTraffic(t *testing.T) {
 func checkTCPDuplex(t *testing.T, control func(string, string, syscall.RawConn) error) {
 	t.Helper()
 	ctx := t.Context()
-	listener := net.ListenConfig{Control: TCPControl}
+	listener := net.ListenConfig{Control: TCPHubControl}
 	ln, err := listener.Listen(ctx, "tcp4", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)

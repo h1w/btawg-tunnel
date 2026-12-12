@@ -26,6 +26,10 @@ func TCPControl(_, _ string, conn syscall.RawConn) error {
 	return nil
 }
 
+func TCPHubControl(network, addr string, conn syscall.RawConn) error {
+	return TCPControl(network, addr, conn)
+}
+
 // The WAN profile uses the normal Windows TCP buffers and congestion control.
 // The dedicated Linux hub listener and authenticated priority lanes are shared.
 func ExtTCPWANClientControl(network, addr string, conn syscall.RawConn) error {

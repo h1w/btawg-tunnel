@@ -35,6 +35,13 @@ func dialCarrierTCP(ctx context.Context, addr netip.AddrPort, control func(strin
 	return conn, nil
 }
 
+func (c *Client) carrierTCPControl() func(string, string, syscall.RawConn) error {
+	if c.wanEndpoint.IsValid() {
+		return carrier.ExtTCPWANClientControl
+	}
+	return carrier.TCPControl
+}
+
 func (c *Client) runWANPriority(ctx context.Context, addr netip.AddrPort, hash, peerID [20]byte, mode string, index int, priority *carrier.WANPriority) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -71,7 +78,7 @@ func (c *Client) runWANPriority(ctx context.Context, addr netip.AddrPort, hash, 
 func (c *Client) dialWANPriority(ctx context.Context, addr netip.AddrPort, hash, peerID [20]byte, key [32]byte) (carrier.Transport, string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	conn, err := dialCarrierTCP(ctx, addr, carrier.ExtTCPWANClientControl)
+	conn, err := dialCarrierTCP(ctx, addr, c.carrierTCPControl())
 	if err != nil {
 		return nil, "", err
 	}

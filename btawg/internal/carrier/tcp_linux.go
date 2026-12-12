@@ -14,6 +14,12 @@ func TCPControl(_, _ string, conn syscall.RawConn) error {
 	return configureTCP(conn, true, false)
 }
 
+// TCPHubControl leaves the receive buffer under kernel autotuning on the
+// shared listener while using BBR where available.
+func TCPHubControl(_, _ string, conn syscall.RawConn) error {
+	return configureTCP(conn, false, false)
+}
+
 // ExtTCPWANClientControl keeps the fixed buffers of the ordinary client
 // carrier, but requires that BBR and the requested buffers are available.
 func ExtTCPWANClientControl(_, _ string, conn syscall.RawConn) error {

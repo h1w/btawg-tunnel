@@ -489,15 +489,26 @@ then caps BBR pacing probes before requesting a larger send buffer, up to
 4 MiB requested (8 MiB accounted where the kernel allows it). LAN sockets
 and sockets without measured pressure retain the initial buffer.
 
-### Opt-in AWG Extended/TCP WAN profile
+### AWG Extended/TCP WAN optimizations
 
-This profile is for SOCKS5 CONNECT over **`socks5-awg-ext-tcp`** with a Linux
-hub and a Linux or Windows real-TUN client. The stock listener and client
-settings remain the default. Use a separate IPv4 TCP port for the profile because the
-hub must leave the receive buffer unlocked **before SYN**, when the carrier
-family is not yet known. The extra port accepts only the existing AWG
-Extended/TCP handshake and the usual enrolled peers. It is not advertised by
-DHT or included in exported imports.
+Current clients and hubs negotiate authenticated priority connections for
+AWG Ext/TCP on the ordinary carrier port. Update both sides and use an import
+with the hub TLS public-key pin. The SOCKS5 listener and routed Internet access
+keep their existing settings. Older peers continue to use a single connection.
+The Linux hub lets the kernel autotune receive buffers on its TCP listener.
+
+The primary connection carries bulk data. Two additional connections carry
+short datagrams, while ACK-only packets and short tails of bulk streams stay
+on the primary. Traffic uses the primary if the auxiliary connections are
+unavailable. Set `BTAWG_EXT_TCP_WAN_PRIORITY=0` to disable packet priority.
+
+### Optional dedicated AWG Extended/TCP WAN port
+
+Existing dedicated-port deployments can keep their settings. This profile is
+for SOCKS5 CONNECT over **`socks5-awg-ext-tcp`** with a Linux hub and a Linux
+or Windows real-TUN client. The extra port accepts the AWG Extended/TCP
+handshake and the usual enrolled peers. Discovery and exported imports
+continue to advertise the ordinary carrier port.
 
 Set these local process environment variables on their respective sides.
 For managed systemd services, use an `Environment=` entry under `[Service]`
@@ -519,15 +530,6 @@ local IPv4 address instead of `0.0.0.0`. Keep the stock carrier port for other
 clients and allow the new TCP port through any firewall or NAT as needed.
 Other modes, DNS, transparent TUN traffic and native SOCKS retain their
 existing settings.
-
-The Ext/TCP WAN profile enables packet priority automatically on both clients.
-Use an Ext/TCP import with the hub TLS public-key pin. The profile uses the same
-WAN port for the bulk connection and two additional authenticated TCP
-connections. It sends small IPv4 datagrams, including ICMP and short TCP
-requests, through the auxiliary connections. Bulk streams keep their short
-tail packets on the primary connection to preserve ordering. TCP ACK-only
-packets also use the primary connection. If both auxiliary connections are
-unavailable, the primary connection carries the small datagrams as well.
 
 On Windows, set `BTAWG_EXT_TCP_WAN_ENDPOINT` in the managed service process
 environment and restart the service. In an elevated PowerShell session,

@@ -19,6 +19,10 @@ const (
 
 const wanPriorityExporter = "btawg Ext/TCP priority group v1"
 
+// WANPriorityALPN negotiates the optional lanes inside the authenticated
+// primary handshake. A peer with no ALPN offer keeps the original carrier.
+const WANPriorityALPN = "ext-priority-v1"
+
 func WANPriorityEnabled() bool {
 	switch os.Getenv("BTAWG_EXT_TCP_WAN_PRIORITY") {
 	case "", "1":

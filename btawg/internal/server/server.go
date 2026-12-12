@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"net/netip"
 	"slices"
@@ -66,6 +67,7 @@ type Server struct {
 	meshWG       sync.WaitGroup
 	savedTraffic map[string]store.Traffic
 	hashes       map[[20]byte]string
+	tcpHashes    map[[20]byte]string
 	peers        map[string]store.ClientRecord
 	sessions     map[string]map[carrier.Transport]chan struct{}
 	tlsSessions  map[string]carrier.Transport // current TLS carrier by enrolled peer ID
@@ -306,7 +308,7 @@ func (s *Server) finish() error {
 		eng := s.router.engineForMode(mode)
 		b := bind.New()
 		repair := wrapAWG(eng, mode)
-		if mode == config.ModeExtTCP && s.wanTCPAddr.IsValid() && carrier.WANPriorityEnabled() {
+		if mode == config.ModeExtTCP && carrier.WANPriorityEnabled() {
 			repair.SetWANPriority(b.WANPriorityActive)
 		}
 		d := device.NewDevice(repair, b, device.NewLogger(device.LogLevelError, "btawg-"+mode+": "))
@@ -336,7 +338,7 @@ func (s *Server) finish() error {
 			return fmt.Errorf("%s: %w", mode, err)
 		}
 	}
-	listen := net.ListenConfig{Control: carrier.TCPControl}
+	listen := net.ListenConfig{Control: carrier.TCPHubControl}
 	var err error
 	s.tcpLn, err = listen.Listen(context.Background(), "tcp4", fmt.Sprintf(":%d", s.cfg.CarrierPort))
 	if err != nil {
@@ -378,6 +380,15 @@ func (s *Server) finish() error {
 			return err
 		}
 		s.anns = append(s.anns, ann)
+	}
+	s.tcpHashes = s.hashes
+	if carrier.WANPriorityEnabled() {
+		s.tcpHashes = maps.Clone(s.hashes)
+		for key, family := range s.hashes {
+			if family == config.CarrierFraming(config.ModeExtTCP) {
+				addExtTCPWANPriorityHashes(s.tcpHashes, key)
+			}
+		}
 	}
 	return s.openExtTCPWAN()
 }
@@ -488,10 +499,11 @@ func (s *Server) Run(ctx context.Context) error {
 	type listener struct {
 		accept func() (net.Conn, error)
 		proto  string
+		hashes map[[20]byte]string
 	}
 	listeners := []listener{
-		{accept: s.tcpLn.Accept, proto: "tcp"},
-		{accept: s.sock.Accept, proto: "utp"},
+		{accept: s.tcpLn.Accept, proto: "tcp", hashes: s.tcpHashes},
+		{accept: s.sock.Accept, proto: "utp", hashes: s.hashes},
 	}
 	errs := make(chan error, len(listeners)+5)
 	if s.dnsLn != nil {
@@ -523,7 +535,7 @@ func (s *Server) Run(ctx context.Context) error {
 					errs <- err
 					return
 				}
-				if !s.startCarrierSession(runCtx, c, ln.proto, s.hashes, false) {
+				if !s.startCarrierSession(runCtx, c, ln.proto, ln.hashes, false) {
 					return
 				}
 			}
@@ -622,7 +634,7 @@ func (s *Server) acceptConn(ctx context.Context, c net.Conn, proto string, hashe
 		return
 	}
 	if lane := carrier.WANPriorityIndex(family); lane >= 0 {
-		if wan {
+		if proto == "tcp" {
 			s.acceptExtTCPWANPriority(ctx, c, t, rec, lane)
 		}
 		return
@@ -634,6 +646,7 @@ func (s *Server) acceptConn(ctx context.Context, c net.Conn, proto string, hashe
 	var secure *tls.Conn
 	var groupKey [32]byte
 	recordMode := carrier.ExtendedExperiment(t)
+	priority := mode == config.ModeExtTCP && recordMode != "" && carrier.WANPriorityEnabled()
 	if strings.HasSuffix(family, "-tls") || recordMode != "" {
 		pin, err := iptunnel.PublicKey(rec.PrivKey, iptunnel.Client)
 		if err != nil {
@@ -643,12 +656,15 @@ func (s *Server) acceptConn(ctx context.Context, c net.Conn, proto string, hashe
 		if err != nil {
 			return
 		}
+		if priority {
+			cfg.NextProtos = []string{carrier.WANPriorityALPN}
+		}
 		secure = tls.Server(iptunnel.Stream(c, t), cfg)
 		if err := secure.HandshakeContext(ctx); err != nil {
 			return
 		}
 		if recordMode != "" {
-			if wan && mode == config.ModeExtTCP && carrier.WANPriorityEnabled() {
+			if priority && (wan || secure.ConnectionState().NegotiatedProtocol == carrier.WANPriorityALPN) {
 				groupKey, err = carrier.WANPriorityKey(secure)
 				if err != nil {
 					return

@@ -23,11 +23,15 @@ func extTCPWANHashes(base, legacy string) (map[[20]byte]string, error) {
 	}
 	hashes := map[[20]byte]string{key: config.CarrierFraming(config.ModeExtTCP)}
 	if carrier.WANPriorityEnabled() {
-		for _, mode := range carrier.WANPriorityModes() {
-			hashes[carrier.WANPriorityHash(key, mode)] = mode
-		}
+		addExtTCPWANPriorityHashes(hashes, key)
 	}
 	return hashes, nil
+}
+
+func addExtTCPWANPriorityHashes(hashes map[[20]byte]string, key [20]byte) {
+	for _, mode := range carrier.WANPriorityModes() {
+		hashes[carrier.WANPriorityHash(key, mode)] = mode
+	}
 }
 
 func (s *Server) openExtTCPWAN() error {
