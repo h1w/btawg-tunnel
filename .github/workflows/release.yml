@@ -5,21 +5,30 @@ on:
     tags: ["v*"]
   workflow_dispatch:
     inputs:
-      linux_version:
-        description: Stable version for the Linux client and server (vX.Y.Z)
+      version:
+        description: Stable release version (vX.Y.Z)
         required: true
         type: string
+      platform:
+        description: Publish a Linux release or build Windows packages from an existing tag
+        required: true
+        type: choice
+        default: linux
+        options:
+          - linux
+          - windows
 
-concurrency: release-${{ inputs.linux_version || github.ref_name }}
+concurrency: release-${{ inputs.version || github.ref_name }}
 
 permissions:
   contents: read
 
 env:
-  RELEASE_TAG: ${{ inputs.linux_version || github.ref_name }}
+  RELEASE_TAG: ${{ inputs.version || github.ref_name }}
 
 jobs:
   binaries:
+    if: github.event_name == 'push' || inputs.platform == 'linux'
     strategy:
       fail-fast: false
       matrix:
@@ -66,7 +75,7 @@ jobs:
           if-no-files-found: error
 
   windows:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' || inputs.platform == 'windows'
     strategy:
       fail-fast: false
       matrix:
@@ -82,11 +91,19 @@ jobs:
       run:
         working-directory: btawg
     steps:
+      - name: verify Windows release input
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          test "$GITHUB_REF" = refs/heads/main
+          [[ "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', inputs.version) || github.sha }}
       - uses: actions/setup-go@v5
         with:
           go-version-file: btawg/go.mod
-      - run: ./scripts/package-windows.ps1 -Version $env:GITHUB_REF_NAME -OutDir dist -Architecture $env:RELEASE_ARCH
+      - run: ./scripts/package-windows.ps1 -Version $env:RELEASE_TAG -OutDir dist -Architecture $env:RELEASE_ARCH
       - run: ./scripts/test-windows.ps1 -Bundle "dist/btawg-client-windows-$env:RELEASE_ARCH.zip"
       - uses: actions/upload-artifact@v4
         with:
@@ -142,7 +159,7 @@ jobs:
           generate_release_notes: true
 
   linux-release:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.platform == 'linux'
     needs: binaries
     runs-on: ubuntu-latest
     permissions:
@@ -161,7 +178,7 @@ jobs:
           sha256sum --strict -c SHA256SUMS
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ inputs.linux_version }}
+          tag_name: ${{ inputs.version }}
           target_commitish: ${{ github.sha }}
           name: ${{ inputs.linux_version }} (Linux)
           body: |

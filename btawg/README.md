@@ -272,6 +272,12 @@ Set its `WINDOWS_11_VERIFIED_SHA256` secret after the passing run for the tagged
 x64 ZIP. The release refuses a missing or different digest and publishes the
 tested ZIPs unchanged.
 
+To build Windows packages for an existing release tag, run the **release**
+workflow on `main` with that tag as **version** and **windows** as **platform**.
+The workflow builds the tagged source and tests both architectures on native
+Windows runners. Download the `windows-amd64` and `windows-arm64` artifacts
+from the run for Windows 11 acceptance. Use those exact ZIPs for publication.
+
 
 ### Update an installed service
 
