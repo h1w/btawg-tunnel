@@ -1,14 +1,22 @@
 package awgrepair
 
-import "encoding/binary"
+import (
+	"encoding/binary"
+	"net/netip"
+)
 
 const priorityIPLimit = 256
+
+// SetWANPriority installs the carrier lookup before this TUN enters service.
+func (d *Device) SetWANPriority(active func(netip.Addr) bool) {
+	d.wanPriority = active
+}
 
 // ReadTagged is an optional local AWG reader. Classify before the encrypted
 // length is randomized. A tag never enters the packet or the wire format.
 func (d *Device) ReadTagged(bufs [][]byte, sizes []int, tags []uint64, offset int) (int, error) {
 	n, err := d.Read(bufs, sizes, offset)
-	if !d.priorityTags || offset < 0 {
+	if d.wanPriority == nil || offset < 0 {
 		return n, err
 	}
 	for i := range min(n, len(tags)) {

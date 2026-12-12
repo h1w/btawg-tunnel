@@ -305,7 +305,11 @@ func (s *Server) finish() error {
 	for _, mode := range []string{config.ModeExtUTP, config.ModeExtTCP, config.ModeReqUTP, config.ModeReqTCP} {
 		eng := s.router.engineForMode(mode)
 		b := bind.New()
-		d := device.NewDevice(wrapAWG(eng, mode), b, device.NewLogger(device.LogLevelError, "btawg-"+mode+": "))
+		repair := wrapAWG(eng, mode)
+		if mode == config.ModeExtTCP && carrier.WANPriorityEnabled() {
+			repair.SetWANPriority(b.WANPriorityActive)
+		}
+		d := device.NewDevice(repair, b, device.NewLogger(device.LogLevelError, "btawg-"+mode+": "))
 		if err := d.IpcSet(fmt.Sprintf("private_key=%s\nlisten_port=%d\n%s", s.cfg.ServerPrivKey, s.cfg.AWGPort, awgProfile)); err != nil {
 			return fmt.Errorf("configure %s device: %w", mode, err)
 		}

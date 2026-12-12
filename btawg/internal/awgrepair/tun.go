@@ -12,9 +12,6 @@ import (
 	"time"
 
 	"github.com/amnezia-vpn/amneziawg-go/v3/tun"
-
-	"bittorrent-tunnel/btawg/internal/carrier"
-	"bittorrent-tunnel/btawg/internal/config"
 )
 
 const (
@@ -119,7 +116,7 @@ type Device struct {
 	client         bool
 	private        string
 	transport      string // included in the static key derivation on both ends
-	priorityTags   bool
+	wanPriority    func(netip.Addr) bool
 	profile        byte // negotiated request kind, or zero for adaptive parity
 	mu             sync.Mutex
 	paths          map[netip.Addr]*path
@@ -173,14 +170,12 @@ func (d *Device) WideActive(remote netip.Addr, now time.Time) bool {
 func NewHub(base tun.Device, private string, mode string) *Device {
 	d := newDevice(base, false)
 	d.profile, d.transport = autoRequest, mode
-	d.priorityTags = mode == config.ModeExtTCP && carrier.WANPriorityEnabled()
 	d.private = private
 	return d
 }
 func NewNode(base tun.Device, private string, peer Peer, mode string) (*Device, error) {
 	d := newDevice(base, true)
 	d.profile, d.transport = autoRequest, mode
-	d.priorityTags = mode == config.ModeExtTCP && carrier.WANPriorityEnabled()
 	d.private = private
 	if err := d.SetPeers([]Peer{peer}); err != nil {
 		d.native.close() // base is still owned by the caller on failure
@@ -602,7 +597,7 @@ func (d *Device) sent(data []byte, now time.Time) {
 				// Ordered WAN TCP already bounds the bulk stream. When
 				// the optional priority lanes are in use, avoid collapsing
 				// useful flight as interactive flows share the peer.
-				if d.priorityTags && budget > 0 {
+				if budget > 0 && d.wanPriority != nil && d.wanPriority(p.remote) {
 					budget = max(budget, 8<<20)
 				}
 				if s.flight.observeMode(data, now, budget) {

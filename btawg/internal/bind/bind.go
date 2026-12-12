@@ -220,6 +220,22 @@ func (b *Bind) send(bufs [][]byte, tags []uint64, ep conn.Endpoint) error {
 	return nil
 }
 
+// WANPriorityActive reports whether this peer has an attached priority group.
+func (b *Bind) WANPriorityActive(ip netip.Addr) bool {
+	b.mu.Lock()
+	p, ok := b.carriers[endpointID{addr: netip.AddrPortFrom(ip, EndpointPort)}].(*carrier.WANPriority)
+	b.mu.Unlock()
+	if !ok {
+		return false
+	}
+	select {
+	case <-p.Done():
+		return false
+	default:
+		return true
+	}
+}
+
 // Endpoint builds the overlay endpoint for a client IP.
 func Endpoint(ip netip.Addr) conn.Endpoint {
 	return endpointID{addr: netip.AddrPortFrom(ip, EndpointPort)}

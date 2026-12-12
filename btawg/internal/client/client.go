@@ -165,7 +165,11 @@ func (c *Client) start(tunDev tun.Device) error {
 	if config.IsNativeMode(mode) {
 		c.bind = newUnderlayBind()
 	} else {
-		c.bind = carrierbind.New()
+		b := carrierbind.New()
+		if mode == config.ModeExtTCP && carrier.WANPriorityEnabled() {
+			c.recovery.SetWANPriority(b.WANPriorityActive)
+		}
+		c.bind = b
 	}
 
 	c.dev = device.NewDevice(tunDev, c.bind, device.NewLogger(level, "btawg-client: "))
