@@ -599,6 +599,12 @@ func (d *Device) sent(data []byte, now time.Time) {
 				if a.startRX.active(now) && (s.nextRepair != 0 || !a.rx.lossAt.IsZero()) {
 					budget = flightBytes
 				}
+				// Ordered WAN TCP already bounds the bulk stream. When
+				// the optional priority lanes are in use, avoid collapsing
+				// useful flight as interactive flows share the peer.
+				if d.priorityTags && budget > 0 {
+					budget = max(budget, 8<<20)
+				}
 				if s.flight.observeMode(data, now, budget) {
 					d.stats.WindowClamps++
 				}

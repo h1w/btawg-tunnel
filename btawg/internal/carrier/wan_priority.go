@@ -14,7 +14,7 @@ const (
 	WANPriorityFirst   = "ext-priority-first"
 	WANPrioritySecond  = "ext-priority-second"
 	priorityQueueDepth = 64
-	bulkQueueDepth     = 1024
+	bulkQueueDepth     = 4096
 )
 
 const wanPriorityExporter = "btawg Ext/TCP priority group v1"
