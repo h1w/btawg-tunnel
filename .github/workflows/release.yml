@@ -91,22 +91,20 @@ jobs:
       run:
         working-directory: btawg
     steps:
-      - name: verify Windows release input
-        if: github.event_name == 'workflow_dispatch'
+      - name: verify Windows diagnostic build input
         working-directory: .
         run: |
-          if ($env:GITHUB_REF -ne 'refs/heads/main' -or
-              $env:RELEASE_TAG -cnotmatch '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') {
-            throw 'Windows backfill requires main and a stable vX.Y.Z tag'
+          if ($env:GITHUB_REF -ne 'refs/heads/windows-socks-connect-diagnostics' -or
+              $env:RELEASE_TAG -cne 'v0.15.0-socks-diagnostics') {
+            throw 'Windows diagnostics require the dedicated diagnostics branch'
           }
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', inputs.version) || github.sha }}
       - uses: actions/setup-go@v5
         with:
           go-version-file: btawg/go.mod
       - run: ./scripts/package-windows.ps1 -Version $env:RELEASE_TAG -OutDir dist -Architecture $env:RELEASE_ARCH
       - run: ./scripts/test-windows.ps1 -Bundle "dist/btawg-client-windows-$env:RELEASE_ARCH.zip"
+      - run: go test ./internal/socks -run TestConnectFailureReportsUpstreamError -count=1
       - uses: actions/upload-artifact@v4
         with:
           name: windows-${{ matrix.arch }}
