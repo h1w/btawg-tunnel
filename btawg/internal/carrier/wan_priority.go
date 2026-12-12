@@ -14,6 +14,7 @@ const (
 	WANPriorityFirst   = "ext-priority-first"
 	WANPrioritySecond  = "ext-priority-second"
 	priorityQueueDepth = 64
+	bulkQueueDepth     = 1024
 )
 
 const wanPriorityExporter = "btawg Ext/TCP priority group v1"
@@ -71,6 +72,7 @@ type WANPriority struct {
 	primary Transport
 	key     [32]byte
 	inbox   chan []byte
+	bulk    chan []byte
 	done    chan struct{}
 	mu      sync.Mutex
 	closed  bool
@@ -79,13 +81,14 @@ type WANPriority struct {
 }
 
 func NewWANPriority(primary Transport, key [32]byte) *WANPriority {
-	p := &WANPriority{primary: primary, key: key, inbox: make(chan []byte, receiveQueuePackets), done: make(chan struct{})}
+	p := &WANPriority{primary: primary, key: key, inbox: make(chan []byte, receiveQueuePackets), bulk: make(chan []byte, bulkQueueDepth), done: make(chan struct{})}
 	p.readers.Go(func() {
 		p.forward(primary, nil)
 		// Stop the auxiliary connections when the primary exits. Do not
 		// wait for this reader from Close.
 		p.Close()
 	})
+	p.readers.Go(p.writeBulk)
 	return p
 }
 
@@ -183,12 +186,63 @@ func (p *WANPriority) queuePriority(packet []byte) bool {
 	return enqueued
 }
 
+func (p *WANPriority) writeBulk() {
+	var batch [32][]byte
+	for {
+		select {
+		case <-p.done:
+			return
+		case packet := <-p.bulk:
+			batch[0] = packet
+		}
+		n := 1
+	collect:
+		for n < len(batch) {
+			select {
+			case packet := <-p.bulk:
+				batch[n] = packet
+				n++
+			default:
+				break collect
+			}
+		}
+		err := sendBatch(p.primary, batch[:n])
+		clear(batch[:n])
+		if err != nil {
+			p.Close()
+			return
+		}
+	}
+}
+
+// AWG submits each peer's batches sequentially. Buffer the primary
+// socket separately so TCP write backpressure does not hold up the
+// next tagged packet. Overflow is bounded datagram loss.
+func (p *WANPriority) queueBulk(packet []byte) error {
+	if len(p.bulk) == cap(p.bulk) {
+		return nil
+	}
+	copyOfPacket := bytes.Clone(packet)
+	select {
+	case <-p.done:
+		return net.ErrClosed
+	case p.bulk <- copyOfPacket:
+	default:
+	}
+	return nil
+}
+
 func (p *WANPriority) Send(packet []byte) error {
-	return p.primary.Send(packet)
+	return p.queueBulk(packet)
 }
 
 func (p *WANPriority) SendBatch(packets [][]byte) error {
-	return sendBatch(p.primary, packets)
+	for _, packet := range packets {
+		if err := p.queueBulk(packet); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // SendTagged uses the local pre-encryption priority classification. AWG
@@ -197,14 +251,14 @@ func (p *WANPriority) SendTagged(packets [][]byte, tags []uint64) error {
 	if len(tags) != len(packets) {
 		return errors.New("AWG tags and packets differ in length")
 	}
-	var scratch [32][]byte
-	bulk := scratch[:0]
 	for i, packet := range packets {
 		if tags[i] == 0 || !p.queuePriority(packet) {
-			bulk = append(bulk, packet)
+			if err := p.queueBulk(packet); err != nil {
+				return err
+			}
 		}
 	}
-	return sendBatch(p.primary, bulk)
+	return nil
 }
 
 func (p *WANPriority) Recv() <-chan []byte   { return p.inbox }
