@@ -98,6 +98,39 @@ func TestConnectRoundTrip(t *testing.T) {
 	}
 }
 
+func TestConnectFailureReportsUpstreamError(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	defer cancel()
+	cause := errors.New("test upstream failure")
+	upstream := NewServer(func(context.Context, string, string) (net.Conn, error) {
+		return nil, cause
+	}, nil)
+	reported := make(chan error, 1)
+	srv := NewBalancer(func() (*Server, context.Context) {
+		return upstream, ctx
+	}).WithConnectFailure(func(err error) {
+		reported <- err
+	})
+	client, server := net.Pipe()
+	defer client.Close()
+	defer server.Close()
+	_ = client.SetDeadline(time.Now().Add(3 * time.Second))
+	go srv.ServeConn(ctx, server)
+
+	if err := handshake(client, cmdConnect, "192.0.2.1:443"); err == nil ||
+		err.Error() != "socks command failed: reply 0x04" {
+		t.Fatalf("CONNECT reply = %v, want host unreachable", err)
+	}
+	select {
+	case err := <-reported:
+		if !errors.Is(err, cause) {
+			t.Fatalf("reported error = %v, want upstream failure", err)
+		}
+	case <-ctx.Done():
+		t.Fatal("SOCKS ingress did not report the upstream error")
+	}
+}
+
 func TestConnectPreservesResponseAfterHalfClose(t *testing.T) {
 	for _, observed := range []bool{false, true} {
 		name := "ordinary"

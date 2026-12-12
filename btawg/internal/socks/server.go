@@ -42,6 +42,7 @@ type Server struct {
 	resolveUDP         func(context.Context, netip.Addr, string) (netip.Addr, error)
 	selectUpstream     func() (*Server, context.Context)
 	selectObserved     func(bool) (*Server, context.Context, func(bool, int64, time.Duration, time.Time))
+	connectFailure     func(error)
 	greetingMethod     byte
 	username, password []byte
 }
@@ -72,6 +73,13 @@ func NewObservedBalancer(selectUpstream func(bool) (*Server, context.Context, fu
 func (s *Server) WithCredentials(username, password string) *Server {
 	s.greetingMethod = 2
 	s.username, s.password = []byte(username), []byte(password)
+	return s
+}
+
+// WithConnectFailure reports CONNECT failures at the SOCKS ingress. Configure
+// it before serving connections. Reports for different requests may overlap.
+func (s *Server) WithConnectFailure(report func(error)) *Server {
+	s.connectFailure = report
 	return s
 }
 
@@ -130,6 +138,7 @@ func (s *Server) handle(ctx context.Context, c net.Conn) {
 	if ctx.Err() != nil || c.SetDeadline(time.Time{}) != nil {
 		return
 	}
+	report := s.connectFailure
 	var observe func(bool, int64, time.Duration, time.Time)
 	if (s.selectUpstream != nil || s.selectObserved != nil) && (cmd == cmdConnect || cmd == cmdUDPAssociate) {
 		var upstream *Server
@@ -140,6 +149,9 @@ func (s *Server) handle(ctx context.Context, c net.Conn) {
 			upstream, life = s.selectUpstream()
 		}
 		if upstream == nil || life.Err() != nil {
+			if cmd == cmdConnect && report != nil && ctx.Err() == nil {
+				report(fmt.Errorf("selected tunnel or egress is unavailable"))
+			}
 			writeReply(c, replyHostUnreachable)
 			return
 		}
@@ -154,7 +166,7 @@ func (s *Server) handle(ctx context.Context, c net.Conn) {
 	}
 	switch cmd {
 	case cmdConnect:
-		s.handleConnect(ctx, c, dst, observe)
+		s.handleConnect(ctx, c, dst, observe, report)
 	case cmdUDPAssociate:
 		s.handleUDPAssociate(ctx, c, dst)
 	default:
@@ -162,9 +174,12 @@ func (s *Server) handle(ctx context.Context, c net.Conn) {
 	}
 }
 
-func (s *Server) handleConnect(ctx context.Context, c net.Conn, dst target, observe func(bool, int64, time.Duration, time.Time)) {
+func (s *Server) handleConnect(ctx context.Context, c net.Conn, dst target, observe func(bool, int64, time.Duration, time.Time), report func(error)) {
 	upstream, err := s.dial(ctx, "tcp", dst.String())
 	if err != nil {
+		if report != nil && ctx.Err() == nil {
+			report(err)
+		}
 		writeReply(c, replyHostUnreachable)
 		return
 	}

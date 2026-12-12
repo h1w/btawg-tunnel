@@ -3,9 +3,12 @@ package client
 import (
 	"context"
 	"fmt"
+	"log"
 	"net"
 	"net/netip"
+	"runtime"
 	"sync"
+	"time"
 
 	"bittorrent-tunnel/btawg/internal/config"
 	"bittorrent-tunnel/btawg/internal/socks"
@@ -71,9 +74,30 @@ func (m *managed) replace(i int, proxy *socks.Server) {
 	}
 	s.proxy = proxy
 	if proxy != nil {
+		if runtime.GOOS == "windows" {
+			port := s.ln.Addr().(*net.TCPAddr).Port
+			mode := append(config.ClientModes(), balancerPolicies[:]...)[i]
+			proxy.WithConnectFailure(logManagedSOCKSFailure(port, mode))
+		}
 		s.ctx, s.cancel = context.WithCancel(m.ctx)
 	} else {
 		s.ctx, s.cancel = nil, nil
+	}
+}
+
+func logManagedSOCKSFailure(port int, mode string) func(error) {
+	var mu sync.Mutex
+	var last time.Time
+	return func(err error) {
+		now := time.Now()
+		mu.Lock()
+		if now.Sub(last) < 3*time.Second {
+			mu.Unlock()
+			return
+		}
+		last = now
+		mu.Unlock()
+		log.Printf("btawg-client: SOCKS5 CONNECT port %d (%s): %v", port, mode, err)
 	}
 }
 
