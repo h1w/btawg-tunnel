@@ -14,6 +14,21 @@ was direct only in its own reference row. All eight other modes kept SOCKS.
 
 ## Observed results
 
+The [integrated Ext/TCP WAN relay cohort](main-ext-tcp-relay.tsv) used
+`5650a0616aa97756feb5c0ff16d12c3c94f6ebee` and lab runner `a5b03b9`.
+All 14 transfers used the real SOCKS5 listener, one Ext/TCP carrier over
+the impaired link, the authenticated hub TCP relay, and a private
+origin. The port, congestion control, socket counts, receipt digests and
+link impairment were checked against raw logs. Loaded ICMP used the
+same private origin namespace during the transfer.
+
+At 200 ms RTT and 1% loss per direction, the 8-second run measured
+39.668 Mbps down and 55.241 Mbps up, with loaded ICMP p95 of 927 and
+882 ms. The three 30-second pairs reached 46.861–60.143 Mbps down and
+69.839–81.291 Mbps up, with 1,060–1,875 and 932–1,099 ms p95,
+respectively. Every probe in those pairs was answered. The full
+directional throughput and latency gate is still unmet.
+
 The initial 72-cell matrix had one seed per cell. For the combined profile,
 only the two native AWG rows met both directional thresholds. AWG Ext/TCP
 upload reached 50.206 verified Mbps but had 695 ms loaded ping p95. Four
