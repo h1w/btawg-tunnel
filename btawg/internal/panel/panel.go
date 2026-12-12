@@ -607,6 +607,9 @@ func (p *Panel) buildClientConfig(rec store.ClientRecord, cfg config.ServerConfi
 		Routes:        routes,
 	}
 
+	if group.ID == store.DefaultGroupID && cfg.PanelPort > 0 && cfg.PanelPort <= 65535 {
+		ccfg.PanelPort = uint16(cfg.PanelPort)
+	}
 	if cfg.ExternalIP != "" {
 		ccfg.CarrierEndpoint = net.JoinHostPort(cfg.ExternalIP, strconv.Itoa(cfg.CarrierPort))
 		ccfg.AWGEndpoint = net.JoinHostPort(cfg.ExternalIP, strconv.Itoa(cfg.AWGPort))

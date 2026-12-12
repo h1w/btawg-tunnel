@@ -75,6 +75,20 @@ func (s *Server) WithCredentials(username, password string) *Server {
 	return s
 }
 
+// WithTCPDestination routes an exact TCP target before handing other
+// requests to the configured upstream. Configure before serving.
+func (s *Server) WithTCPDestination(target netip.AddrPort, dial func(context.Context, netip.AddrPort) (net.Conn, error)) *Server {
+	previous := s.dial
+	literal := target.String()
+	s.dial = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		if addr == literal {
+			return dial(ctx, target)
+		}
+		return previous(ctx, network, addr)
+	}
+	return s
+}
+
 // WithUDPResolver handles both IP literals and domain targets for UDP.
 func (s *Server) WithUDPResolver(resolve func(context.Context, netip.Addr, string) (netip.Addr, error)) *Server {
 	s.resolveUDP = resolve

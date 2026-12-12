@@ -60,7 +60,7 @@ func (c *Client) localProxy() *socks.Server {
 		}
 		return ips, nil
 	}
-	return socks.NewServer(func(ctx context.Context, _, addr string) (net.Conn, error) {
+	proxy := socks.NewServer(func(ctx context.Context, _, addr string) (net.Conn, error) {
 		ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 		defer cancel()
 		host, service, err := net.SplitHostPort(addr)
@@ -104,6 +104,31 @@ func (c *Client) localProxy() *socks.Server {
 			return netip.Addr{}, fmt.Errorf("no usable IPv4 address for %q", host)
 		}
 		return ips[0], nil
+	})
+	return c.withPanel(proxy)
+}
+
+// The admin page is a VPN service even when an Internet exit is selected.
+// Only a literal gateway address can match, never a DNS result or UDP.
+func (c *Client) withPanel(proxy *socks.Server) *socks.Server {
+	gateway, err := netip.ParseAddr(c.cfg.ServerIP)
+	subnet, subnetErr := netip.ParsePrefix(c.cfg.Subnet)
+	if err != nil || subnetErr != nil || !gateway.Is4() || !gateway.IsPrivate() || !subnet.Contains(gateway) {
+		return proxy
+	}
+	port := c.cfg.PanelPort
+	if port == 0 {
+		// Previously issued profiles did not include panel_port.
+		defaults := config.DefaultServerConfig()
+		if c.cfg.ServerIP != defaults.ServerIP {
+			return proxy
+		}
+		port = uint16(defaults.PanelPort)
+	}
+	return proxy.WithTCPDestination(netip.AddrPortFrom(gateway, port), func(ctx context.Context, dst netip.AddrPort) (net.Conn, error) {
+		ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+		return c.proxyTCP(ctx, dst)
 	})
 }
 

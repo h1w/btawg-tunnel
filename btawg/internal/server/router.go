@@ -38,6 +38,7 @@ var tunOffset = device.MessageTransportOffsetContent // 16 bytes of virtio/trans
 // recorded, and are forwarded to the inner TUN (gateway or internet traffic) or
 // injected directly into the owning engine of the peer (client-to-client).
 type packetRouter struct {
+	panel    atomic.Pointer[panelVPN]
 	inner    tun.Device
 	isKernel bool
 	policy   *policySnapshot
@@ -177,6 +178,7 @@ func (r *packetRouter) removeEngine(e *engineTun) {
 func (r *packetRouter) close() error {
 	r.closeOnce.Do(func() {
 		close(r.closed)
+		r.panel.Swap(nil).close()
 		r.closeErr = r.inner.Close()
 		r.readWg.Wait()
 		r.eventWg.Wait()
@@ -242,7 +244,11 @@ func (r *packetRouter) forget(ip netip.Addr) {
 func (r *packetRouter) dispatchLoop() {
 	defer r.readWg.Done()
 
-	batch := r.inner.BatchSize()
+	r.dispatchFrom(r.inner)
+}
+
+func (r *packetRouter) dispatchFrom(dev tun.Device) {
+	batch := dev.BatchSize()
 	if batch < 1 {
 		batch = 1
 	}
@@ -266,7 +272,7 @@ func (r *packetRouter) dispatchLoop() {
 		}
 	}()
 	for {
-		n, err := r.inner.Read(bufs, sizes, tunOffset)
+		n, err := dev.Read(bufs, sizes, tunOffset)
 		if err != nil && !errors.Is(err, tun.ErrTooManySegments) {
 			return
 		}
@@ -576,6 +582,9 @@ func (e *engineTun) Write(bufs [][]byte, offset int) (int, error) {
 		}
 		direct := e.router.isKernel && !e.router.policy.isClient(dst) && !e.router.policy.isGateway(dst)
 		if !e.router.policy.upload(src, dst, direct, len(packet), now) {
+			continue
+		}
+		if panel := r.panel.Load(); panel != nil && dst == panel.addr.Addr() && panel.deliver(e, packet, now) {
 			continue
 		}
 		// Pin the reverse flow so replies return to this engine. This is the

@@ -57,7 +57,7 @@ func (s *Server) StartPanel(ctx context.Context, port int, web *http.Server) (<-
 		loopback.Close()
 		return nil, err
 	}
-	p.serve(loopback)
+	s.servePanel(loopback)
 	return p.errs, nil
 }
 
@@ -77,6 +77,8 @@ func (s *Server) rebindPanel(gateway netip.Addr) error {
 	var err error
 	if s.ns != nil {
 		ln, err = s.ns.ListenTCPAddrPort(addr)
+	} else if s.router != nil && s.router.isKernel {
+		ln, err = s.router.listenPanel(addr)
 	} else {
 		lc := net.ListenConfig{Control: tunsetup.BindDevice(s.tunName)}
 		ln, err = lc.Listen(p.ctx, "tcp4", addr.String())
@@ -88,14 +90,22 @@ func (s *Server) rebindPanel(gateway netip.Addr) error {
 		p.vpn.Close()
 	}
 	p.vpn, p.addr = ln, addr
-	p.serve(ln)
+	s.servePanel(ln)
 	return nil
 }
 
-func (p *panelListeners) serve(ln net.Listener) {
+func (s *Server) servePanel(ln net.Listener) {
+	p := s.panel
 	log.Printf("btawg-server: panel on http://%s", ln.Addr())
 	go func() {
 		if err := p.web.Serve(ln); !errors.Is(err, net.ErrClosed) && !errors.Is(err, http.ErrServerClosed) {
+			// A retired userspace listener may report an endpoint error
+			// instead of net.ErrClosed while the gateway is being replaced.
+			s.applyMu.Lock()
+			defer s.applyMu.Unlock()
+			if s.panel != p || (ln != p.vpn && ln != p.loopback) {
+				return
+			}
 			select {
 			case p.errs <- err:
 			default:

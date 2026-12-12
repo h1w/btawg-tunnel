@@ -85,6 +85,18 @@ defaults), never on a wildcard or WAN interface. In real-TUN mode, saving a
 different default-group gateway moves the VPN listener immediately; localhost
 is unaffected. Before enrolling a VPN client, use an SSH port forward.
 
+From a connected Default group client, open **http://10.77.0.1:8080/**
+directly with the VPN interface enabled or through an enabled btawg SOCKS5
+port. Both paths use the same admin login. No Internet permission is required
+for this VPN service. Only the exact gateway IP and panel TCP port are
+eligible for direct panel routing through SOCKS5. The client keeps this
+traffic on the hub even when an Internet exit is selected.
+
+On a real-TUN hub the VPN listener runs inside btawg. Host tools such as
+`ss` show only the loopback HTTP listener. Do not open TCP 8080 on the WAN.
+Existing profiles work with the default URL. If you changed the gateway
+or panel port, refresh the subscription for the new settings.
+
 ```sh
 ssh -L 8080:127.0.0.1:8080 vps      # or open http://10.77.0.1:8080 over the VPN
 ```

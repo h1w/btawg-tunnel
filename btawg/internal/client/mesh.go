@@ -144,7 +144,7 @@ func (n *meshNode) selectProxySnapshot(port int, path *managedTunnel, selection 
 			continue
 		}
 		req := routeproxy.Request{RouteID: r.ID, Grant: r.Grant}
-		return routeproxy.ProxyWithFallback(func(ctx context.Context, _ routeproxy.Request) (net.Conn, error) {
+		proxy := routeproxy.ProxyWithFallback(func(ctx context.Context, _ routeproxy.Request) (net.Conn, error) {
 			return n.dialDirectRoute(ctx, r.First)
 		}, func(ctx context.Context, req routeproxy.Request) (net.Conn, error) {
 			conn, err := n.dialRouteRelay(ctx, path, req)
@@ -152,7 +152,8 @@ func (n *meshNode) selectProxySnapshot(port int, path *managedTunnel, selection 
 				relayed.Store(true)
 			}
 			return conn, err
-		}, req), path.life
+		}, req)
+		return path.c.withPanel(proxy), path.life
 	}
 	return nil, nil
 }

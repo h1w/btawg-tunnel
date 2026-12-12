@@ -140,6 +140,7 @@ func CarrierHelloModes() [4]string {
 // issued by the server panel. ServerIP is the overlay hub address, not a
 // reachable endpoint: it exists only inside the tunnel.
 type ClientConfig struct {
+	PanelPort       uint16            `json:"panel_port,omitempty"` // TCP on the default-group gateway
 	Version         int               `json:"version"`
 	InfoHash        string            `json:"infohash"`                 // legacy 20-byte hex (old framing)
 	ServerPubKey    string            `json:"server_pubkey"`            // hex
