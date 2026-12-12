@@ -16,6 +16,7 @@ import (
 	"net"
 	"net/http"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"golang.org/x/crypto/acme"
@@ -32,10 +33,12 @@ const (
 var errSubscriptionCertUnavailable = errors.New("no valid subscription certificate")
 
 type subscriptionCertificates struct {
-	host    string
-	store   *store.Store
-	current atomic.Pointer[tls.Certificate]
-	failure atomic.Pointer[string]
+	host      string
+	store     *store.Store
+	current   atomic.Pointer[tls.Certificate]
+	challenge atomic.Pointer[tls.Certificate]
+	has443    bool
+	failure   atomic.Pointer[string]
 }
 
 func validSubscriptionCertificate(pair *tls.Certificate, host string, now time.Time) error {
@@ -43,6 +46,19 @@ func validSubscriptionCertificate(pair *tls.Certificate, host string, now time.T
 		return errSubscriptionCertUnavailable
 	}
 	return pair.Leaf.VerifyHostname(host)
+}
+
+// Select the temporary certificate only for the dedicated ACME protocol.
+// Ordinary HTTPS continues using the last valid certificate during renewal.
+func (m *subscriptionCertificates) challengeConfig(hello *tls.ClientHelloInfo) (*tls.Config, error) {
+	if len(hello.SupportedProtos) != 1 || hello.SupportedProtos[0] != acme.ALPNProto {
+		return nil, nil
+	}
+	cert := m.challenge.Load()
+	if cert == nil {
+		return nil, errSubscriptionCertUnavailable
+	}
+	return &tls.Config{MinVersion: tls.VersionTLS12, NextProtos: []string{acme.ALPNProto}, Certificates: []tls.Certificate{*cert}}, nil
 }
 
 func (m *subscriptionCertificates) getCertificate(*tls.ClientHelloInfo) (*tls.Certificate, error) {
@@ -101,7 +117,7 @@ func (m *subscriptionCertificates) status() (bool, string) {
 	if ready {
 		return true, ""
 	}
-	return false, "Requesting a Let's Encrypt certificate. Allow inbound TCP 80 for validation and TCP 2228 for downloads, then reload this page."
+	return false, "Requesting a Let's Encrypt certificate. Allow inbound TCP 80 or the hub TCP 443 listener for validation, then reload this page."
 }
 
 func (m *subscriptionCertificates) renew(ctx context.Context, issue func(context.Context) (*tls.Certificate, error)) error {
@@ -113,9 +129,16 @@ func (m *subscriptionCertificates) renew(ctx context.Context, issue func(context
 		m.failure.Store(nil)
 	} else if !errors.Is(ctx.Err(), context.Canceled) {
 		var port *net.OpError
-		message := "Check that the configured public address reaches this hub on TCP 80; see the hub log for details."
+		message := "Check that the configured public address reaches this hub on the validation port (80 or 443); see the hub log for details."
 		if errors.As(err, &port) && port.Op == "listen" {
-			message = "Could not listen on TCP 80. Check that the port is free and the hub can bind it."
+			switch {
+			case errors.Is(err, syscall.EACCES), errors.Is(err, syscall.EPERM):
+				message = "Permission denied binding TCP 80. Check the hub service's permission to bind privileged ports or configure certificate PEM files."
+			case errors.Is(err, syscall.EADDRINUSE):
+				message = "TCP 80 is already in use and no TLS challenge is available on 443. Free either port for the hub or configure certificate PEM files."
+			default:
+				message = "Could not listen on TCP 80. Check the hub log for the operating system error."
+			}
 		}
 		m.failure.Store(&message)
 	}
@@ -138,7 +161,7 @@ func (m *subscriptionCertificates) run(ctx context.Context, directory string, li
 				return time.Duration(n) * time.Second
 			}}
 		}
-		return issueSubscriptionCert(ctx, client, m.host, listen)
+		return m.issueSubscriptionCert(ctx, client, listen)
 	}
 	retry := subscriptionRetryMin
 	var delay time.Duration
@@ -204,7 +227,8 @@ func subscriptionAccount(st *store.Store) (*ecdsa.PrivateKey, error) {
 	return key, st.SaveSubscriptionAccount(der)
 }
 
-func issueSubscriptionCert(ctx context.Context, client *acme.Client, ip string, listen func(context.Context) (net.Listener, error)) (*tls.Certificate, error) {
+func (m *subscriptionCertificates) issueSubscriptionCert(ctx context.Context, client *acme.Client, listen func(context.Context) (net.Listener, error)) (*tls.Certificate, error) {
+	ip := m.host
 	if client.KID == "" {
 		if _, err := client.Register(ctx, &acme.Account{}, acme.AcceptTOS); err != nil && !errors.Is(err, acme.ErrAccountAlreadyExists) {
 			return nil, fmt.Errorf("register ACME account: %w", err)
@@ -222,7 +246,7 @@ func issueSubscriptionCert(ctx context.Context, client *acme.Client, ip string, 
 		if auth.Status == acme.StatusValid {
 			continue
 		}
-		if err := authorizeSubscriptionIP(ctx, client, auth, listen); err != nil {
+		if err := m.authorizeSubscriptionIP(ctx, client, auth, listen); err != nil {
 			return nil, err
 		}
 	}
@@ -256,7 +280,13 @@ func issueSubscriptionCert(ctx context.Context, client *acme.Client, ip string, 
 	return &tls.Certificate{Certificate: chain, Leaf: leaf, PrivateKey: key}, nil
 }
 
-func authorizeSubscriptionIP(ctx context.Context, client *acme.Client, auth *acme.Authorization, listen func(context.Context) (net.Listener, error)) error {
+func (m *subscriptionCertificates) authorizeSubscriptionIP(ctx context.Context, client *acme.Client, auth *acme.Authorization, listen func(context.Context) (net.Listener, error)) error {
+	var alt *acme.Challenge
+	for _, c := range auth.Challenges {
+		if m.has443 && c.Type == "tls-alpn-01" {
+			alt = c
+		}
+	}
 	for _, challenge := range auth.Challenges {
 		if challenge.Type != "http-01" {
 			continue
@@ -268,6 +298,10 @@ func authorizeSubscriptionIP(ctx context.Context, client *acme.Client, auth *acm
 		}
 		ln, err := listen(ctx)
 		if err != nil {
+			if alt != nil {
+				log.Printf("btawg-server: HTTP-01 unavailable (%v); validating IP via TLS-ALPN-01 on TCP 443", err)
+				return m.authorizeTLS(ctx, client, auth, alt)
+			}
 			return fmt.Errorf("ACME HTTP-01: %w", err)
 		}
 		server := &http.Server{ReadHeaderTimeout: 5 * time.Second, WriteTimeout: 5 * time.Second, MaxHeaderBytes: 4096, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -287,5 +321,22 @@ func authorizeSubscriptionIP(ctx context.Context, client *acme.Client, auth *acm
 		_, err = client.WaitAuthorization(ctx, auth.URI)
 		return err
 	}
-	return errors.New("ACME did not offer an HTTP-01 challenge for this IP")
+	if alt != nil {
+		return m.authorizeTLS(ctx, client, auth, alt)
+	}
+	return errors.New("ACME did not offer a usable IP challenge")
+}
+
+func (m *subscriptionCertificates) authorizeTLS(ctx context.Context, client *acme.Client, auth *acme.Authorization, challenge *acme.Challenge) error {
+	cert, err := client.TLSALPN01ChallengeCert(challenge.Token, m.host)
+	if err != nil {
+		return err
+	}
+	m.challenge.Store(&cert)
+	defer m.challenge.Store(nil)
+	if _, err := client.Accept(ctx, challenge); err != nil {
+		return fmt.Errorf("accept IP TLS challenge: %w", err)
+	}
+	_, err = client.WaitAuthorization(ctx, auth.URI)
+	return err
 }

@@ -826,19 +826,22 @@ and renews it in the background without restarting the VPN. Updating an
 existing managed hub enables this default on the next service start.
 
 - Allow inbound **TCP 80** for HTTP-01 validation and **TCP 2228** for profile
-  downloads. Allow outbound HTTPS to Let's Encrypt. Port 80 must be free for
-  btawg during issuance and renewal; it serves only the active challenge, not
-  the admin panel or profiles. btawg does not change firewall rules.
+  downloads. Allow outbound HTTPS to Let's Encrypt. When the hub cannot
+  bind port 80, it uses TLS-ALPN-01 if the CA offers it and the backup
+  listener is active on TCP 443. Forward that port directly to the hub.
+  An ordinary HTTPS reverse proxy that terminates TLS cannot relay the
+  validation handshake. The hub needs permission to bind the validation
+  port. btawg does not change firewall rules.
 - The URL is `https://<VPS IPv4>:2228/sub/<token>`. Set **External IP** in the
   server panel and restart the hub if the default outbound IPv4 is wrong
-  (for example, behind NAT). The public IP must forward both required ports.
+  (for example, behind NAT). The public IP must reach the validation and download listeners.
 - **Profile subscription** shows pending issuance or errors. Issuance and TLS
   listener failures do not stop the VPN. Reload the import page after the
   certificate is ready. Renewals keep the same URL and token.
 
 ### Backup for unreachable TCP 2228
 
-Starting with v0.15.5, update the hub first and then the client. Managed
+Starting with v0.15.6, update the hub first and then the client. Managed
 hubs also serve subscriptions on TCP 443 when available. Allow that port
 through the network to the hub. An existing listener on 443 prevents the
 backup from starting. The hub logs which ports it could bind. Disable the

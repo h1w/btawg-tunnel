@@ -1,12 +1,15 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/asn1"
 	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
@@ -21,6 +24,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -29,7 +33,13 @@ import (
 )
 
 func TestSubscriptionACMEIPOrder(t *testing.T) {
+	t.Run("HTTP", func(t *testing.T) { testSubscriptionOrder(t, false) })
+	t.Run("busy port 80", func(t *testing.T) { testSubscriptionOrder(t, true) })
+}
+
+func testSubscriptionOrder(t *testing.T, busy bool) {
 	const ip = "192.0.2.15"
+	mgr := &subscriptionCertificates{host: ip, has443: true}
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 	ln, err := net.Listen("tcp4", "127.0.0.1:0")
@@ -37,6 +47,11 @@ func TestSubscriptionACMEIPOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer ln.Close()
+	if busy {
+		web := &http.Server{TLSConfig: &tls.Config{GetCertificate: mgr.getCertificate, GetConfigForClient: mgr.challengeConfig}, Handler: http.NotFoundHandler()}
+		defer web.Close()
+		go func() { _ = web.ServeTLS(ln, "", "") }()
+	}
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)
@@ -100,7 +115,43 @@ func TestSubscriptionACMEIPOrder(t *testing.T) {
 			if challengeAccepted {
 				status = "valid"
 			}
-			write(200, map[string]any{"status": status, "identifier": acme.AuthzID{Type: "ip", Value: ip}, "challenges": []map[string]string{{"type": "http-01", "token": "some-token", "url": base + "/challenge"}}})
+			write(200, map[string]any{"status": status, "identifier": acme.AuthzID{Type: "ip", Value: ip}, "challenges": []map[string]string{{"type": "tls-alpn-01", "token": "tls-token", "url": base + "/tls-challenge"}, {"type": "http-01", "token": "some-token", "url": base + "/challenge"}}})
+		case "/tls-challenge":
+			if !busy {
+				t.Error("unexpected fallback")
+				http.Error(w, "bad challenge", 400)
+				return
+			}
+			// The mock CA inspects the self-signed ACME proof directly.
+			conn, err := tls.Dial("tcp", ln.Addr().String(), &tls.Config{NextProtos: []string{acme.ALPNProto}, InsecureSkipVerify: true})
+			if err != nil {
+				t.Error(err)
+				http.Error(w, "challenge failed", 400)
+				return
+			}
+			state := conn.ConnectionState()
+			conn.Close()
+			leaf := state.PeerCertificates[0]
+			if state.NegotiatedProtocol != acme.ALPNProto || leaf.VerifyHostname(ip) != nil || len(leaf.DNSNames) != 0 {
+				t.Error("wrong ALPN or IP SAN")
+			}
+			ka, _ := (&acme.Client{Key: key}).HTTP01ChallengeResponse("tls-token")
+			digest := sha256.Sum256([]byte(ka))
+			want, _ := asn1.Marshal(digest[:])
+			var found bool
+			for _, ext := range leaf.Extensions {
+				if ext.Id.String() == "1.3.6.1.5.5.7.1.31" && ext.Critical && bytes.Equal(ext.Value, want) {
+					found = true
+				}
+			}
+			if !found {
+				t.Error("missing ACME identifier")
+			}
+			if config, _ := mgr.challengeConfig(&tls.ClientHelloInfo{SupportedProtos: []string{"http/1.1"}}); config != nil {
+				t.Error("challenge exposed to HTTPS")
+			}
+			challengeAccepted = true
+			write(200, map[string]string{"status": "processing"})
 		case "/challenge":
 			for path, want := range map[string]int{"/.well-known/acme-challenge/some-token": 200, "/.well-known/acme-challenge/wrong": 404, "/sub/some-token": 404, "/login": 404} {
 				response, err := http.Get("http://" + ln.Addr().String() + path)
@@ -144,7 +195,15 @@ func TestSubscriptionACMEIPOrder(t *testing.T) {
 	}))
 	defer srv.Close()
 	client := &acme.Client{DirectoryURL: srv.URL + "/directory", Key: key}
-	pair, err := issueSubscriptionCert(ctx, client, ip, func(context.Context) (net.Listener, error) { return ln, nil })
+	pair, err := mgr.issueSubscriptionCert(ctx, client, func(context.Context) (net.Listener, error) {
+		if busy {
+			return nil, &net.OpError{Op: "listen", Err: syscall.EADDRINUSE}
+		}
+		return ln, nil
+	})
+	if mgr.challenge.Load() != nil {
+		t.Error("challenge still active")
+	}
 	mu.Lock()
 	defer mu.Unlock()
 	if err != nil || !orderAccepted || !challengeAccepted {
@@ -245,5 +304,17 @@ func TestSubscriptionCertificateRenewalRetainsWorkingTLS(t *testing.T) {
 	}
 	if restored, err := restarted.getCertificate(nil); err != nil || restored.Leaf.SerialNumber.Int64() != 2 {
 		t.Fatalf("last working certificate was not restored: %v", err)
+	}
+}
+
+func TestSubscriptionBindFailureStatus(t *testing.T) {
+	for cause, want := range map[error]string{syscall.EACCES: "Permission denied", syscall.EADDRINUSE: "already in use"} {
+		mgr := &subscriptionCertificates{}
+		err := mgr.renew(t.Context(), func(context.Context) (*tls.Certificate, error) {
+			return nil, &net.OpError{Op: "listen", Err: cause}
+		})
+		if ready, msg := mgr.status(); err == nil || ready || !strings.Contains(msg, want) {
+			t.Fatalf("status for %v: %s", cause, msg)
+		}
 	}
 }

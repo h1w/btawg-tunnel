@@ -189,6 +189,10 @@ func serveSubscriptions(ctx context.Context, p *panel.Panel, st *store.Store, s 
 			log.Printf("btawg-server: subscription TCP %d unavailable: %v", port, err)
 			continue
 		}
+		if port == 443 && certificates != nil {
+			certificates.has443 = true
+			tlsConfig.GetConfigForClient = certificates.challengeConfig
+		}
 		listeners = append(listeners, ln)
 	}
 	if len(listeners) == 0 {

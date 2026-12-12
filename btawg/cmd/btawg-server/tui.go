@@ -36,7 +36,7 @@ func serverSetup() (*service.Screen, error) {
 	}
 	return &service.Screen{
 		Title: "Server settings", Submit: "Save settings",
-		Text: "Automatic subscription HTTPS uses the public IPv4 and TCP 80 for validation. Leave the PEM fields blank for automatic certificates. Saving changes restarts a running hub.",
+		Text: "Automatic subscription HTTPS uses the public IPv4 and TCP 80 or backup TCP 443 for validation. Leave the PEM fields blank for automatic certificates. Saving changes restarts a running hub.",
 		Fields: []service.Field{
 			{Label: "Database path", Value: launch.Store},
 			{Label: "TUN interface", Value: launch.TUNName},
