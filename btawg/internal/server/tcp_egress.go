@@ -101,6 +101,23 @@ func (s *Server) dialTCPEgress(ctx context.Context, target netip.AddrPort) (net.
 	return d.DialContext(ctx, "tcp4", target.String())
 }
 
+func (s *Server) extTCPWANRelay(local, remote netip.AddrPort) bool {
+	if !s.wanTCPAddr.IsValid() || s.router == nil {
+		return false
+	}
+	key := flowKey{
+		src: local.Addr().Unmap(), dst: remote.Addr().Unmap(), proto: 6,
+		a: local.Port(), b: remote.Port(),
+	}
+	engine, found := s.router.flows.lookup(key, time.Now())
+	if !found {
+		return false
+	}
+	s.router.routesMu.RLock()
+	defer s.router.routesMu.RUnlock()
+	return engine == s.router.engines[config.ModeExtTCP]
+}
+
 func (s *Server) handleTCPEgress(ctx context.Context, c net.Conn, src, gateway netip.Addr, dial func(context.Context, netip.AddrPort) (net.Conn, error), sendBuffer int) {
 	defer c.Close()
 	// Pin the identity before reading the request: a slow handshake must
@@ -156,6 +173,10 @@ func (s *Server) handleTCPEgress(ctx context.Context, c net.Conn, src, gateway n
 		return
 	}
 	defer upstream.Close()
+	if tcp, ok := c.(*net.TCPConn); ok && s.extTCPWANRelay(
+		tcp.LocalAddr().(*net.TCPAddr).AddrPort(), tcp.RemoteAddr().(*net.TCPAddr).AddrPort()) {
+		tunsetup.TuneExtTCPWANRelay(tcp, sendBuffer)
+	}
 	if life.Err() != nil || hubrelay.Reply(c, hubrelay.Ready) != nil || c.SetDeadline(time.Time{}) != nil {
 		return
 	}

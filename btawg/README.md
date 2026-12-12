@@ -499,7 +499,12 @@ in a local drop-in for `btawg-server.service` or `btawg-client.service`.
 | Side | Example | Effect |
 |---|---|---|
 | Hub | `BTAWG_EXT_TCP_WAN_LISTEN=0.0.0.0:16882` | Adds the Ext/TCP-only listener. Accepted sockets inherit BBR and an 8 MiB effective send buffer. Linux controls the receive buffer. |
-| Client | `BTAWG_EXT_TCP_WAN_ENDPOINT=192.0.2.10:16882` | For real-TUN AWG Ext/TCP only, overrides the imported endpoint and DHT, retains outer BBR with 8 MiB effective send/receive buffers, and requests a 4 MiB Reno send buffer (8 MiB effective) on the TUN-bound SOCKS upstream TCP socket. |
+| Client | `BTAWG_EXT_TCP_WAN_ENDPOINT=192.0.2.10:16882` | For real-TUN AWG Ext/TCP only, overrides the imported endpoint and DHT, retains outer BBR with 8 MiB effective send/receive buffers, and requests a 4 MiB Reno send buffer (8 MiB effective) on the TUN-bound SOCKS upstream TCP socket. TCP uses the authenticated hub relay when available. |
+
+With the hub WAN profile enabled, the hub uses Reno on the relay socket
+for Ext/TCP flows and sizes its send buffer within Linux's existing
+limits. When an older or overlay-only hub refuses the relay connection,
+the WAN client uses its direct TUN dial. Relay denials remain authoritative.
 
 Use the real hub IPv4 address, an unused TCP port other than the stock
 carrier port, and your existing AWG Ext/TCP import. The hub can bind a specific

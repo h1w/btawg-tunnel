@@ -3,6 +3,7 @@ package tunsetup
 import (
 	"errors"
 	"fmt"
+	"net"
 	"syscall"
 
 	"golang.org/x/sys/unix"
@@ -27,6 +28,17 @@ func ExtTCPWANOverlayTCP(_, _ string, conn syscall.RawConn) error {
 	return overlayTCP(conn, false, 4<<20)
 }
 
+// TuneExtTCPWANRelay adjusts an accepted WAN relay socket. The listener and
+// other relay sockets keep their existing policy and low system buffer limits
+// do not prevent the hub from starting.
+func TuneExtTCPWANRelay(conn *net.TCPConn, sendBuffer int) {
+	raw, err := conn.SyscallConn()
+	if err != nil {
+		return
+	}
+	_ = overlayTCP(raw, false, sendBuffer)
+}
+
 // NativeSOCKSTCP uses BBR on native SOCKS data sockets and preserves the
 // existing per-socket memory bound even when BBR is unavailable.
 func NativeSOCKSTCP(_, _ string, conn syscall.RawConn) error {
@@ -40,7 +52,7 @@ func overlayTCP(conn syscall.RawConn, native bool, sndbuf int) error {
 		if sockErr == nil && native {
 			sockErr = preferBBR(int(fd))
 		}
-		if sockErr == nil {
+		if sockErr == nil && sndbuf > 0 {
 			sockErr = unix.SetsockoptInt(int(fd), unix.SOL_SOCKET, unix.SO_SNDBUF, sndbuf)
 		}
 		if sockErr == nil && sndbuf == 4<<20 {

@@ -8,8 +8,32 @@ import (
 	"testing"
 	"time"
 
+	"bittorrent-tunnel/btawg/internal/config"
 	"bittorrent-tunnel/btawg/internal/hubrelay"
 )
+
+func TestTCPRelayWANPolicyUsesAuthenticatedFlow(t *testing.T) {
+	r, client, gateway := testRouterWithClient(t)
+	local := netip.AddrPortFrom(gateway, hubrelay.Port)
+	remote := netip.AddrPortFrom(client, 19000)
+	key := flowKey{src: gateway, dst: client, proto: 6, a: local.Port(), b: remote.Port()}
+	s := &Server{router: r}
+	ext := r.engineForMode(config.ModeExtTCP)
+	r.flows.pin(key, ext, time.Now())
+	if s.extTCPWANRelay(local, remote) {
+		t.Fatal("WAN buffer policy used with WAN profile disabled")
+	}
+	s.wanTCPAddr = netip.MustParseAddrPort("192.0.2.1:16882")
+	if !s.extTCPWANRelay(local, remote) {
+		t.Fatal("WAN policy not selected for the Ext/TCP relay flow")
+	}
+	native := netip.AddrPortFrom(client, remote.Port()+1)
+	key.b = native.Port()
+	r.flows.pin(key, r.awg, time.Now())
+	if s.extTCPWANRelay(local, native) || s.extTCPWANRelay(local, netip.AddrPortFrom(client, remote.Port()+2)) {
+		t.Fatal("WAN policy used for a native or untracked flow")
+	}
+}
 
 func TestTCPRelayRejectsDestinationsBeforeDial(t *testing.T) {
 	r, client, gateway := testRouterWithClient(t)

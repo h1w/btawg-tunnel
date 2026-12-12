@@ -108,17 +108,18 @@ func (c *Client) localProxy() *socks.Server {
 }
 
 func (c *Client) dialSOCKSData(ctx context.Context, gateway netip.Addr, dst netip.AddrPort) (net.Conn, error) {
-	if c.nativeSOCKS == nil {
-		if c.wanSOCKS != nil {
-			return c.wanSOCKS(ctx, dst)
-		}
+	dial := c.nativeSOCKS
+	if dial == nil {
+		dial = c.wanSOCKS
+	}
+	if dial == nil {
 		return c.proxyTCP(ctx, dst)
 	}
-	conn, err := c.nativeSOCKS(ctx, netip.AddrPortFrom(gateway, hubrelay.Port))
+	conn, err := dial(ctx, netip.AddrPortFrom(gateway, hubrelay.Port))
 	if errors.Is(err, syscall.ECONNREFUSED) {
 		// Older hubs and overlay-only hubs have no TCP relay listener.
 		// Once a relay accepts the socket, its decisions are authoritative.
-		return c.nativeSOCKS(ctx, dst)
+		return dial(ctx, dst)
 	}
 	if err != nil {
 		return nil, err
