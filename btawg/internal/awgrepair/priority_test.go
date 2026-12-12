@@ -11,10 +11,12 @@ func TestInteractiveWANClassification(t *testing.T) {
 		data[0], data[9] = 0x45, protocol
 		binary.BigEndian.PutUint16(data[2:4], uint16(len(data)))
 		if protocol == 6 {
+			binary.BigEndian.PutUint16(data[20:22], 1234)
 			data[32], data[33] = 5<<4, 16
 		}
 		return data
 	}
+	interactiveIP := newPriorityClassifier().interactiveIP
 	if !interactiveIP(packet(1, 64)) || !interactiveIP(packet(17, 40)) {
 		t.Fatal("short ICMP and UDP should be eligible")
 	}
@@ -23,8 +25,18 @@ func TestInteractiveWANClassification(t *testing.T) {
 	}
 	fin := packet(6, 20)
 	fin[33] |= 1
-	if !interactiveIP(fin) {
-		t.Fatal("TCP termination should be eligible")
+	if interactiveIP(fin) || interactiveIP(packet(6, 48)) {
+		t.Fatal("bulk tail and FIN must stay on the primary connection")
+	}
+	short := packet(6, 52)
+	binary.BigEndian.PutUint16(short[20:22], 1235)
+	if !interactiveIP(short) {
+		t.Fatal("another connection must still receive priority")
+	}
+	syn := packet(6, 20)
+	syn[33] = 2
+	if !interactiveIP(syn) || !interactiveIP(packet(6, 52)) {
+		t.Fatal("a new connection reusing a tuple must receive priority")
 	}
 	fragment := packet(1, 64)
 	fragment[6] = 0x20

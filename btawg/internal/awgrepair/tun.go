@@ -117,6 +117,7 @@ type Device struct {
 	private        string
 	transport      string // included in the static key derivation on both ends
 	wanPriority    func(netip.Addr) bool
+	priorityClass  *priorityClassifier
 	profile        byte // negotiated request kind, or zero for adaptive parity
 	mu             sync.Mutex
 	paths          map[netip.Addr]*path
