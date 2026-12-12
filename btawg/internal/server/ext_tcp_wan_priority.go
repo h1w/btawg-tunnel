@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"crypto/subtle"
 	"crypto/tls"
 	"io"
 	"net"
@@ -34,7 +35,7 @@ func (s *Server) acceptExtTCPWANPriority(ctx context.Context, conn net.Conn, bas
 	s.mu.Lock()
 	primary, _ := s.modeCarriers[modeKey].(*carrier.WANPriority)
 	s.mu.Unlock()
-	if primary == nil || primary.Key() != key {
+	if !matchesWANPriority(primary, key) {
 		_, _ = secure.Write([]byte{0})
 		return
 	}
@@ -58,4 +59,12 @@ func (s *Server) acceptExtTCPWANPriority(ctx context.Context, conn net.Conn, bas
 	case <-primary.Done():
 	case <-records.Done():
 	}
+}
+
+func matchesWANPriority(primary *carrier.WANPriority, key [32]byte) bool {
+	if primary == nil {
+		return false
+	}
+	expected := primary.Key()
+	return subtle.ConstantTimeCompare(expected[:], key[:]) == 1
 }

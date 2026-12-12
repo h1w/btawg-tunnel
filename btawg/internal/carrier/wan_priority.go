@@ -13,7 +13,6 @@ import (
 const (
 	WANPriorityFirst   = "ext-priority-first"
 	WANPrioritySecond  = "ext-priority-second"
-	maxPriorityPacket  = 256
 	priorityQueueDepth = 64
 )
 
@@ -160,12 +159,8 @@ func (p *WANPriority) forward(source Transport, stop <-chan struct{}) {
 	}
 }
 
-// Extra lanes receive only short datagrams. Data is copied before Send
-// returns because the AWG engine owns the backing array.
+// Copy before returning because the AWG engine owns the backing array.
 func (p *WANPriority) queuePriority(packet []byte) bool {
-	if len(packet) == 0 || len(packet) > maxPriorityPacket {
-		return false
-	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	var copyOfPacket []byte
@@ -189,24 +184,25 @@ func (p *WANPriority) queuePriority(packet []byte) bool {
 }
 
 func (p *WANPriority) Send(packet []byte) error {
-	if p.queuePriority(packet) {
-		return nil
-	}
 	return p.primary.Send(packet)
 }
 
 func (p *WANPriority) SendBatch(packets [][]byte) error {
-	// Typical engine batches fit on stack. Use a slice so larger caller
-	// batches preserve their original size on the primary.
+	return sendBatch(p.primary, packets)
+}
+
+// SendTagged uses the local pre-encryption priority classification. AWG
+// padding can make a short packet occupy a full-size encrypted datagram.
+func (p *WANPriority) SendTagged(packets [][]byte, tags []uint64) error {
+	if len(tags) != len(packets) {
+		return errors.New("AWG tags and packets differ in length")
+	}
 	var scratch [32][]byte
 	bulk := scratch[:0]
-	for _, packet := range packets {
-		if !p.queuePriority(packet) {
+	for i, packet := range packets {
+		if tags[i] == 0 || !p.queuePriority(packet) {
 			bulk = append(bulk, packet)
 		}
-	}
-	if len(bulk) == 0 {
-		return nil
 	}
 	return sendBatch(p.primary, bulk)
 }

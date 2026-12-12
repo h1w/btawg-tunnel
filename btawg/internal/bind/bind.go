@@ -182,6 +182,16 @@ func (b *Bind) BatchSize() int { return 32 }
 
 // Send routes each buffer to the carrier registered under ep.
 func (b *Bind) Send(bufs [][]byte, ep conn.Endpoint) error {
+	return b.send(bufs, nil, ep)
+}
+
+// SendTagged receives local packet metadata from an AWG engine that
+// supports it. An ordinary carrier keeps its send path.
+func (b *Bind) SendTagged(bufs [][]byte, tags []uint64, ep conn.Endpoint) error {
+	return b.send(bufs, tags, ep)
+}
+
+func (b *Bind) send(bufs [][]byte, tags []uint64, ep conn.Endpoint) error {
 	e, ok := ep.(endpointID)
 	if !ok {
 		return fmt.Errorf("bind: unsupported endpoint type %T", ep)
@@ -191,6 +201,11 @@ func (b *Bind) Send(bufs [][]byte, ep conn.Endpoint) error {
 	b.mu.Unlock()
 	if t == nil {
 		return fmt.Errorf("bind: no carrier for %s", e.DstToString())
+	}
+	if len(tags) != 0 {
+		if priority, ok := t.(*carrier.WANPriority); ok {
+			return priority.SendTagged(bufs, tags)
+		}
 	}
 	if len(bufs) > 1 {
 		if t, ok := t.(interface{ SendBatch([][]byte) error }); ok {

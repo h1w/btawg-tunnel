@@ -44,6 +44,9 @@ func TestSOCKSRelayOnlyFallsBackOnConnectionRefused(t *testing.T) {
 								reply = hubrelay.Ready
 							}
 							_ = hubrelay.Reply(b, reply)
+							if status == "ready" {
+								<-ctx.Done()
+							}
 						}
 					}()
 					return a, nil
